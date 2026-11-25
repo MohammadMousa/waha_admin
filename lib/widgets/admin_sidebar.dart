@@ -438,6 +438,14 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     current: currentRoute,
                     indent: true,
                   ),
+                if (auth.apiLevel >= 7 && auth.canManageSettings)
+                  _NavItem(
+                    icon: Icons.sync_alt,
+                    label: 'Device Sync',
+                    route: Routes.deviceSync,
+                    current: currentRoute,
+                    indent: true,
+                  ),
                 if (auth.hasPermission('MANAGE_STORES')) _NavItem(
                   icon: Icons.store_outlined,
                   label: 'Stores',

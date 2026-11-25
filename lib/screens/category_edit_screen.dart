@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
@@ -56,19 +57,29 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     });
   }
 
+  /// The Add buttons open this screen with a placeholder that has id -1.
+  bool get _isNew => widget.category.id < 0;
+
   Future<void> _save() async {
     final token = context.read<AuthState>().token;
     if (token == null) return;
+    final ar = _nameArCtrl.text.trim();
+    final en = _nameEnCtrl.text.trim();
+    if (_isNew && ar.isEmpty && en.isEmpty) {
+      showErrorDialog(context, 'Enter a name in Arabic or English.');
+      return;
+    }
     setState(() { _saving = true; _error = null; });
     try {
-      await ApiClient().patchCategory(
-        widget.category.id,
-        {
-          'name': {'ar': _nameArCtrl.text.trim(), 'en': _nameEnCtrl.text.trim()},
-          if (_imageResourceId != null) 'imageResourceId': _imageResourceId,
-        },
-        token: token,
-      );
+      final body = <String, dynamic>{
+        'name': {'ar': ar, 'en': en},
+        if (_imageResourceId != null) 'imageResourceId': _imageResourceId,
+      };
+      if (_isNew) {
+        await ApiClient().createCategory(body, token: token);
+      } else {
+        await ApiClient().patchCategory(widget.category.id, body, token: token);
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -107,7 +118,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                       const SizedBox(width: 8),
-                      Text('Edit Category',
+                      Text(_isNew ? 'New Category' : 'Edit Category',
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700)),
                       const Spacer(),
@@ -167,6 +178,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                             const SizedBox(height: 8),
                             TextField(
                               controller: _nameArCtrl,
+                              inputFormatters: [LengthLimitingTextInputFormatter(100)],
                               textDirection: TextDirection.rtl,
                               decoration: const InputDecoration(
                                   labelText: 'Arabic'),
@@ -174,6 +186,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                             const SizedBox(height: 10),
                             TextField(
                               controller: _nameEnCtrl,
+                              inputFormatters: [LengthLimitingTextInputFormatter(100)],
                               decoration: const InputDecoration(
                                   labelText: 'English'),
                             ),

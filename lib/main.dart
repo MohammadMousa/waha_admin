@@ -17,6 +17,7 @@ import 'screens/advertisements_screen.dart';
 import 'screens/device_edit_screen.dart';
 import 'screens/device_logs_screen.dart';
 import 'screens/device_status_screen.dart';
+import 'screens/device_sync_screen.dart';
 import 'screens/devices_screen.dart';
 import 'screens/employee_edit_screen.dart';
 import 'screens/employees_screen.dart';
@@ -112,6 +113,10 @@ class WahaAdminApp extends StatelessWidget {
         case Routes.organizationProperties:
           return MaterialPageRoute(
               builder: (_) => const OrganizationPropertiesScreen(), settings: settings);
+
+        case Routes.deviceSync:
+          return MaterialPageRoute(
+              builder: (_) => const DeviceSyncScreen(), settings: settings);
 
         case Routes.deviceLogs:
           return MaterialPageRoute(

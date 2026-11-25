@@ -12,6 +12,7 @@ class Routes {
   static const accounts        = '/accounts';
   static const accountEdit     = '/accounts/edit';
   static const organizationProperties = '/organization/properties';
+  static const deviceSync      = '/organization/device-sync';
   static const employees       = '/employees';
   static const employeeEdit    = '/employees/edit';
   static const roles           = '/roles';

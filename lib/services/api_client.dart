@@ -57,7 +57,10 @@ class ApiClient {
   String _extractMessage(http.Response resp) {
     try {
       final body = jsonDecode(resp.body) as Map<String, dynamic>;
-      final msg = body['message'] as String? ?? 'Request failed (${resp.statusCode})';
+      // Some calls send their text as `error` instead of `message`.
+      final msg = body['message'] as String? ??
+          body['error'] as String? ??
+          'Request failed (${resp.statusCode})';
       // Validation replies carry per-field texts; list them all in the one message.
       final errors = body['errors'];
       if (errors is Map && errors.isNotEmpty) {
@@ -288,6 +291,28 @@ class ApiClient {
     final resp = await _http.delete(
         _uri('/api/admin/organization/properties/${Uri.encodeComponent(key)}'),
         headers: _headers(token: token));
+    if (resp.statusCode == 204 || resp.statusCode == 200) return;
+    throw ApiException(resp.statusCode, _extractMessage(resp));
+  }
+
+  // ── Device sync tables (api level 7, MANAGE_SETTINGS) ────────────────────
+
+  Future<List<Map<String, dynamic>>> getSyncTables(String token) async {
+    final resp = await _http.get(_uri('/api/admin/sync/tables'), headers: _headers(token: token));
+    if (resp.statusCode == 200) {
+      return (jsonDecode(utf8.decode(resp.bodyBytes)) as List).cast<Map<String, dynamic>>();
+    }
+    throw ApiException(resp.statusCode, _extractMessage(resp));
+  }
+
+  /// Changes only the given fields (`active`, `expirationPeriod`, `description`);
+  /// a null `expirationPeriod` clears it.
+  Future<void> putSyncTable(String token, String table, Map<String, dynamic> changes) async {
+    final resp = await _http.put(
+      _uri('/api/admin/sync/tables/${Uri.encodeComponent(table)}'),
+      headers: _headers(token: token),
+      body: jsonEncode(changes),
+    );
     if (resp.statusCode == 204 || resp.statusCode == 200) return;
     throw ApiException(resp.statusCode, _extractMessage(resp));
   }
@@ -661,6 +686,14 @@ class ApiClient {
           .map((e) => Category.fromJson(e as Map<String, dynamic>))
           .toList();
     }
+    throw ApiException(resp.statusCode, _extractMessage(resp));
+  }
+
+  /// Creates a category in the organization (api level 7); every store gets it.
+  Future<void> createCategory(Map<String, dynamic> body, {required String token}) async {
+    final resp = await _http.post(_uri('/api/categories'),
+        headers: _headers(token: token), body: jsonEncode(body));
+    if (resp.statusCode == 201 || resp.statusCode == 200) return;
     throw ApiException(resp.statusCode, _extractMessage(resp));
   }
 

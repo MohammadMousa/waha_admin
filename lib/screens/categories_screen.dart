@@ -59,6 +59,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .then((_) => _load());
   }
 
+  /// Creating categories exists from backend api level 7.
+  bool get _canCreate {
+    final auth = context.read<AuthState>();
+    return auth.apiLevel >= 7 && auth.hasPermission('MANAGE_CATEGORIES');
+  }
+
   void _openCreate() {
     Navigator.of(context)
         .pushNamed(Routes.categoryEdit, arguments: {
@@ -97,7 +103,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             const SizedBox(height: 16),
             Text('No categories yet', style: TextStyle(color: scheme.outline)),
             const SizedBox(height: 16),
-            FilledButton.icon(
+            if (_canCreate) FilledButton.icon(
               onPressed: _openCreate,
               icon: const Icon(Icons.add),
               label: const Text('Add category'),
@@ -153,7 +159,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       IconButton(
                           icon: const Icon(Icons.refresh_outlined),
                           onPressed: _load),
-                      FloatingActionButton.small(
+                      if (_canCreate) FloatingActionButton.small(
                         onPressed: _openCreate,
                         tooltip: 'Add category',
                         child: const Icon(Icons.add),

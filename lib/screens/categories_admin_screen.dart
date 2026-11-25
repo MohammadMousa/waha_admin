@@ -90,6 +90,12 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
         .then((_) => _load());
   }
 
+  /// Creating categories exists from backend api level 7.
+  bool get _canCreate {
+    final auth = context.read<AuthState>();
+    return auth.apiLevel >= 7 && auth.hasPermission('MANAGE_CATEGORIES');
+  }
+
   void _openCreate() {
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
@@ -133,7 +139,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
                       .headlineSmall
                       ?.copyWith(fontWeight: FontWeight.w700)),
               const Spacer(),
-              FilledButton.icon(
+              if (_canCreate) FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('New Category'),
                 onPressed: _openCreate,
@@ -163,7 +169,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
         const SizedBox(height: 16),
         Text('No categories yet', style: TextStyle(color: scheme.outline)),
         const SizedBox(height: 16),
-        FilledButton.icon(
+        if (_canCreate) FilledButton.icon(
           onPressed: _openCreate,
           icon: const Icon(Icons.add),
           label: const Text('Add category'),
