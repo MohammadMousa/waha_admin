@@ -190,7 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               // ── Revenue by months bar chart ──────────────
                               _ChartCard(
                                 title: 'Revenue by months',
-                                unit: 'SAR',
+                                unit: '﷼',
                                 periods: const ['6m', '1y', '2y'],
                                 selected: _monthlyPeriod,
                                 onPeriod: (p) {
@@ -330,13 +330,13 @@ class _KpiRow extends StatelessWidget {
           final cards = [
             KpiCard(
               label: 'TODAY REVENUE',
-              value: 'SAR ${fmtMoney(kpis['todayRevenue'])}',
+              value: fmtCurrency(kpis['todayRevenue']),
               pctChange:  (kpis['todayRevenuePct']  as num?)?.toDouble(),
               sparkline:  revSpark,
             ),
             KpiCard(
               label: 'TOTAL REVENUE',
-              value: 'SAR ${fmtMoney(kpis['totalRevenue'])}',
+              value: fmtCurrency(kpis['totalRevenue']),
               icon: Icons.shopping_bag_outlined,
             ),
             KpiCard(

@@ -4,54 +4,56 @@ Browser-based admin dashboard for the [Waha](../waha) kiosk platform. Built with
 
 ---
 
+## Demo video
+
+[![Waha Admin demo video](https://img.youtube.com/vi/Q9kyUXHV3BU/maxresdefault.jpg)](https://youtu.be/Q9kyUXHV3BU)
+
 ## Screenshots
 
 ### Dashboard
-Real-time KPIs (revenue, orders), sparkline trend cards, overview stats per kiosk, and rolling revenue charts.
+Revenue and order cards with trends, an overview per kiosk and revenue charts.
 
-![Dashboard](docs/screenshots/dashboard1.png)
-![Dashboard detail](docs/screenshots/dashboard2.png)
+![Dashboard](docs/screenshots/dashboard.jpg)
 
 ### Orders
-Paginated order table with filters for branch, kiosk, status, payment type, sync state, and date range. One-click CSV and PDF export.
+Order table with filters for branch, kiosk, status, payment type and date range, with CSV and PDF export.
 
-![Orders](docs/screenshots/orders_report1.png)
-![Orders date picker](docs/screenshots/orders_report2.png)
-![Orders items](docs/screenshots/orders_report3.png)
+![Orders](docs/screenshots/orders.jpg)
 
 ### Products
-Grid view of the product catalog with category/status/store filters and full-text search. Create and edit products with bilingual names (Arabic + English), pricing, images, and category assignment.
+Catalog grid with category, status and store filters. Products have bilingual names, prices, images and categories.
 
-![Products](docs/screenshots/products.png)
-
-### Categories
-Bilingual category management (Arabic / English) with optional category images.
-
-![Categories](docs/screenshots/categories.png)
-
-### Products Sales Report
-Per-product sales summary with sortable columns.
-
-![Sales report](docs/screenshots/sales_report1.png)
+![Products](docs/screenshots/products.jpg)
 
 ### Charts
-Configurable reporting canvas: Hourly, Daily, Monthly, and Performance groups. Each group has an independent date range, chart type (Line / Bar / Pie), column count (1–3), and height multiplier (×1 / ×1.5 / ×2). Charts are generated on demand and can be opened fullscreen.
+Configurable reporting canvas (hourly, daily, monthly, performance) with line, bar and pie charts.
 
-![Charts daily](docs/screenshots/charts1.png)
-![Charts monthly](docs/screenshots/charts2.png)
-![Charts performance](docs/screenshots/charts3.png)
+![Charts](docs/screenshots/charts.jpg)
 
-### Advertisements (Kiosk Slideshow)
-Manage kiosk slideshow images as big square cards in a drag-to-reorder grid. Preview opens the generated `KIOSK_LANDING.html` in a 450 × 800 kiosk-sized window. Images can be added from the device camera, gallery, or the built-in Files Manager.
+### Advertisements
+Kiosk slideshow images in a drag-to-reorder grid.
 
-![Advertisements](docs/screenshots/advertisements.png)
+![Advertisements](docs/screenshots/advertisements.jpg)
 
-### Odoo Integration
-Connect to an Odoo instance and pull categories and products incrementally. Push orders from the queue individually or in bulk. Connection status shown live.
+### Offers
+Percentage offers on products and categories with date ranges.
 
-![Odoo](docs/screenshots/odoo1.png)
-![Pull History](docs/screenshots/odoo2.png)
-![Sync logs](docs/screenshots/odoo_logs.png)
+![Offers](docs/screenshots/offers.jpg)
+
+### Coupons
+Coupon codes with minimum order and usage limits.
+
+![Coupons](docs/screenshots/coupons.jpg)
+
+### System audit
+A log of who changed what and when.
+
+![System audit](docs/screenshots/audit.jpg)
+
+### Mobile
+The dashboard adapts to a phone.
+
+<img src="docs/screenshots/mobile-dashboard.jpg" width="260">
 
 ---
 
@@ -77,10 +79,16 @@ Connect to an Odoo instance and pull categories and products incrementally. Push
 **Marketing**
 - Advertisements: drag-to-reorder kiosk slideshow, rename via dialog, per-card preview, kiosk-size HTML preview
 - Pages: HTML landing page editor for kiosk screens, in-app kiosk preview
+- Offers: percentage offers on products and categories, with date ranges
+- Coupons: coupon codes with minimum order, usage limits and validity dates
 
 **Integrations**
 - Odoo: incremental catalog pull (categories + products), order sync queue with push
 - Sync Logs: full integration activity trail
+
+**System**
+- Audit: a history of who changed what and when (offers, coupons, roles, settings)
+- Phone layout: the dashboard and main screens adapt to a mobile browser
 
 ---
 

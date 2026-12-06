@@ -131,7 +131,7 @@ class RecentOrdersTable extends StatelessWidget {
                           id: _displayId(o),
                           branch: _branchName(o),
                           date: _date(o),
-                          total: '${fmtMoney(o['total'])} ${o['currency'] ?? 'SAR'}',
+                          total: fmtCurrency(o['total'], o['currency'] as String?),
                           statusValue: o['status'] as String?,
                           scheme: scheme,
                         )
@@ -140,7 +140,7 @@ class RecentOrdersTable extends StatelessWidget {
                         id: _displayId(o),
                         branch: _branchName(o),
                         date: _date(o),
-                        total: '${fmtMoney(o['total'])} ${o['currency'] ?? 'SAR'}',
+                        total: fmtCurrency(o['total'], o['currency'] as String?),
                         status: '${o['status'] ?? ''}',
                         isHeader: false,
                         scheme: scheme,

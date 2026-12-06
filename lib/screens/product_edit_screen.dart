@@ -572,7 +572,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                         const TextInputType.numberWithOptions(
                                             decimal: true),
                                     decoration: const InputDecoration(
-                                      labelText: 'Price (SAR)',
+                                      labelText: 'Price (﷼)',
                                       isDense: true,
                                     ),
                                   ),

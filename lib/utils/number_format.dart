@@ -8,6 +8,13 @@ final _count = NumberFormat('#,##0');
 /// 5422000 -> "5,422,000.00" (money and other decimal values, always 2 dp).
 String fmtMoney(dynamic v) => _money.format(((v as num?) ?? 0).toDouble());
 
+/// 5422 -> "5,422.00 ﷼": money with its currency, the Saudi riyal as its
+/// symbol (shown as the new riyal sign) and any other currency as its code.
+String fmtCurrency(dynamic v, [String? currency]) {
+  final c = (currency ?? 'SAR').toUpperCase();
+  return c == 'SAR' ? '${fmtMoney(v)} ﷼' : '${fmtMoney(v)} $c';
+}
+
 /// 103000 -> "103,000" (whole counts).
 String fmtCount(dynamic v) => _count.format(((v as num?) ?? 0).round());
 

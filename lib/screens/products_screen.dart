@@ -717,7 +717,7 @@ class _ProductCard extends StatelessWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: Text('SAR ${fmtMoney(price)}',
+                        child: Text(fmtCurrency(price),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: view.priceSize,
