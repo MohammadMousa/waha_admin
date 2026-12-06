@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon/waha_admin_512.png" width="120" alt="Waha Admin"></p>
+
 # Waha Admin
 
 Browser-based admin dashboard for the [Waha](../waha) kiosk platform. Built with Flutter Web, it manages the full lifecycle of a multi-store self-service kiosk network — from catalog and pricing to marketing content, reporting, and Odoo ERP integration.
