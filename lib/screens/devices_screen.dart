@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/brand.dart';
 import '../models/device.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -146,14 +147,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Devices',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      PageTitle('Devices'),
                       const Spacer(),
                       FilledButton.icon(
                         icon: const Icon(Icons.add_to_queue_outlined, size: 18),
@@ -231,8 +228,8 @@ class _DeviceCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundColor: Colors.deepPurple.withValues(alpha: 0.15),
-              child: const Icon(Icons.tv_outlined, color: Colors.deepPurple),
+              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+              child: const Icon(Icons.tv_outlined, color: AppColors.primary),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -241,7 +238,7 @@ class _DeviceCard extends StatelessWidget {
                 children: [
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text(d.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                    _Badge(d.deviceType, Colors.deepPurple),
+                    _Badge(d.deviceType, AppColors.primary),
                     if (d.deviceNo != null)
                       _Badge('Device ${d.deviceNo.toString().padLeft(2, '0')}', Colors.teal),
                     if (!d.enabled) ...[

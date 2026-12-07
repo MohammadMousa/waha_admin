@@ -282,11 +282,10 @@ _buildFilters(scheme),
       );
 
   Widget _buildHeader(ColorScheme scheme) => Container(
-        padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+        padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            Text('Inventory Stock',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+            PageTitle('Inventory Stock'),
             const Spacer(),
             if (_loading)
               const Padding(

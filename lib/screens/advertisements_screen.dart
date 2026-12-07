@@ -330,7 +330,7 @@ $slideHtml
     final busy = _loadingSlides || _saving;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+      padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -339,8 +339,7 @@ $slideHtml
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Advertisements',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  PageTitle('Advertisements'),
                   Text(
                     _selectedStore != null ? 'Branch: ${_selectedStore!.label()}' : 'Global scope',
                     style: TextStyle(fontSize: 11, color: scheme.outline),

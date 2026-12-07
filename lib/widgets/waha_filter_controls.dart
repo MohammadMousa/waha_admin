@@ -27,6 +27,10 @@ class WahaFilterDropdown<T> extends StatefulWidget {
   /// Box colour; defaults to the surface colour.
   final Color? fillColor;
 
+  /// Colours of the closed box when it sits on a differently coloured panel;
+  /// the opened list always uses the surrounding theme.
+  final ColorScheme? boxScheme;
+
   const WahaFilterDropdown({
     super.key,
     required this.value,
@@ -35,6 +39,7 @@ class WahaFilterDropdown<T> extends StatefulWidget {
     required this.onChanged,
     this.expand = false,
     this.fillColor,
+    this.boxScheme,
   });
 
   @override
@@ -94,7 +99,12 @@ class _WahaFilterDropdownState<T> extends State<WahaFilterDropdown<T>> {
                 ),
               ))
           .toList(),
-      child: GestureDetector(
+      child: _box(widget.boxScheme ?? scheme, isPlaceholder),
+    );
+  }
+
+  Widget _box(ColorScheme scheme, bool isPlaceholder) {
+    return GestureDetector(
         onTap: () {
           _measure();
           _menuCtrl.open();
@@ -125,8 +135,7 @@ class _WahaFilterDropdownState<T> extends State<WahaFilterDropdown<T>> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

@@ -129,25 +129,19 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
-          child: adaptiveRow(context,
-            children: [
-              Text('Categories',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-              const Spacer(),
-              if (_canCreate) FilledButton.icon(
+        PageTitle('Categories'),
+        if (_canCreate)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('New Category'),
                 onPressed: _openCreate,
               ),
-            ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
         Expanded(child: _buildBody(scheme)),
       ],
     );

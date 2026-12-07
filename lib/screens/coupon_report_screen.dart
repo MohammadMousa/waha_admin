@@ -202,15 +202,10 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Coupon Sales',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 24),
+                      PageTitle('Coupon Sales'),
                       SegmentedButton<String>(
                         showSelectedIcon: false,
                         segments: [

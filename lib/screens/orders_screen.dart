@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/brand.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -446,11 +447,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
         children: [
           Row(
             children: [
-              Text('Orders',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700)),
+              PageTitle('Orders'),
               const Spacer(),
               if (_loading)
                 const Padding(
@@ -501,14 +498,10 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
   }
 
   Widget _buildHeaderWide(ColorScheme scheme) => Container(
-        padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+        padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            Text('Orders',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700)),
+            PageTitle('Orders'),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -837,7 +830,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                               const SizedBox(width: 6),
                               const Tooltip(
                                 message: 'Taken offline: created and paid on a kiosk without the server, then sent later.',
-                                child: Icon(Icons.cloud_off_outlined, size: 16, color: Colors.indigo),
+                                child: Icon(Icons.cloud_off_outlined, size: 16, color: AppColors.primary),
                               ),
                             ],
                             if (row['price_differs'] == true) ...[
@@ -940,14 +933,14 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
             height: 22,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              border: Border.all(color: url == null ? Colors.grey.shade300 : Colors.indigo.shade200),
+              border: Border.all(color: url == null ? Colors.grey.shade300 : AppColors.primary.withValues(alpha: 0.4)),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(label,
                 style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: url == null ? Colors.grey.shade400 : Colors.indigo.shade700)),
+                    color: url == null ? Colors.grey.shade400 : AppColors.primary)),
           ),
         ),
       );
@@ -998,7 +991,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
               children: [
                 Text('Order Products${order?['displayId'] != null ? ' — #${order!['displayId']}' : ''}${order?['orderReference'] != null ? ' (${order!['orderReference']})' : ''}'),
                 if (order?['offlinePushed'] == true)
-                  _orderFlag('Taken offline', Colors.indigo,
+                  _orderFlag('Taken offline', AppColors.primary,
                       'Created and paid on a kiosk without the server, then sent later.'),
                 if (order?['priceDiffers'] == true)
                   _orderFlag('Price differs', Colors.orange,

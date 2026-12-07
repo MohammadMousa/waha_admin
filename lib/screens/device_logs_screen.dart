@@ -266,15 +266,10 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
   }
 
   Widget _header(ColorScheme scheme) => Padding(
-        padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+        padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            Text('Device logs',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(width: 16),
+            PageTitle('Device logs'),
             if (_totalCount > 0)
               Text('${fmtCount(_totalCount)} logs · ${fmtSize(_totalSize)}',
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),

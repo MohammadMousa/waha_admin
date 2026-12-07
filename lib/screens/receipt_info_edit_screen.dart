@@ -155,11 +155,7 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Receipt Info',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            PageTitle('Receipt Info'),
                             Text(widget.store.label(),
                                 style: TextStyle(fontSize: 13, color: scheme.outline)),
                           ],

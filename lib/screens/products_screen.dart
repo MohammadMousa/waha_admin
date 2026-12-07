@@ -403,17 +403,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildHeader(ColorScheme scheme) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+      padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           adaptiveRow(context,
             children: [
-              Text('Products',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700)),
+              PageTitle('Products'),
               const Spacer(),
               if (_loadingProducts)
                 const SizedBox(

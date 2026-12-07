@@ -420,11 +420,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Files Manager',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            PageTitle('Files Manager'),
                             Text(widget.store?.label() ?? 'Global',
                                 style: TextStyle(fontSize: 13, color: scheme.outline)),
                           ],

@@ -4,12 +4,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
+import '../theme/brand.dart';
 import '../utils/role_labels.dart';
 import 'error_dialog.dart';
 import 'about_dialog.dart';
+import 'adaptive_shell.dart';
+import 'nav_model.dart';
 import 'waha_filter_controls.dart';
 
-// Every screen mounts its own AdminSidebar and each named route owns its own
+// The shell of every route mounts its own sidebar and each route owns its own
 // PageStorageBucket (see Flutter's ModalRoute), so a PageStorageKey alone
 // can't carry the nav scroll position across screens. This static offset is
 // shared app-wide instead, read on mount and updated as the user scrolls.
@@ -17,9 +20,18 @@ double _navScrollOffset = 0;
 
 // Collapsed (icon-only) sidebar on wide screens. App-wide for the same reason,
 // and remembered between launches.
-final ValueNotifier<bool> _collapsed = ValueNotifier(false);
+final ValueNotifier<bool> sidebarCollapsed = ValueNotifier(false);
 bool _collapsedLoaded = false;
-const _kExpandedWidth = 240.0;
+
+/// The button beside the screen title.
+Future<void> toggleSidebar() async {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('admin_sidebar_collapsed', sidebarCollapsed.value);
+  } catch (_) {}
+}
+const _kExpandedWidth = 264.0;
 const _kCollapsedWidth = 72.0;
 
 /// Tells the nav items whether to draw themselves icon-only.
@@ -39,7 +51,14 @@ class AdminSidebar extends StatefulWidget {
 
   /// True when shown inside the phone slide-out panel (full width).
   final bool inDrawer;
-  const AdminSidebar({super.key, required this.currentRoute, this.inDrawer = false});
+
+  /// True for the one the shell pins beside the page. A screen's own
+  /// `AdminSidebar` draws nothing; it only names the menu entry to highlight.
+  final bool pinned;
+  const AdminSidebar(
+      {super.key, required this.currentRoute, this.inDrawer = false, this.pinned = false});
+
+  bool get _draws => inDrawer || pinned;
 
   @override
   State<AdminSidebar> createState() => _AdminSidebarState();
@@ -61,14 +80,14 @@ class _AdminSidebarState extends State<AdminSidebar> {
     super.initState();
     _navController = ScrollController(initialScrollOffset: _navScrollOffset);
     _navController.addListener(() => _navScrollOffset = _navController.offset);
-    _collapsed.addListener(_onCollapsedChanged);
+    sidebarCollapsed.addListener(_onCollapsedChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadAvatar();
+      if (widget._draws) _loadAvatar();
     });
     if (!_collapsedLoaded) {
       _collapsedLoaded = true;
       SharedPreferences.getInstance().then((prefs) {
-        _collapsed.value = prefs.getBool('admin_sidebar_collapsed') ?? false;
+        sidebarCollapsed.value = prefs.getBool('admin_sidebar_collapsed') ?? false;
       }).catchError((_) {});
     }
   }
@@ -122,14 +141,6 @@ class _AdminSidebarState extends State<AdminSidebar> {
     }
   }
 
-  Future<void> _toggleCollapsed() async {
-    _collapsed.value = !_collapsed.value;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('admin_sidebar_collapsed', _collapsed.value);
-    } catch (_) {}
-  }
-
   void _pickOrganization(AuthState auth, int? id) {
     if (id == null || id == auth.actingOrganization?.id) return;
     context.read<AuthState>().selectOrganization(
@@ -142,7 +153,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
   @override
   void dispose() {
-    _collapsed.removeListener(_onCollapsedChanged);
+    sidebarCollapsed.removeListener(_onCollapsedChanged);
     _navController.dispose();
     super.dispose();
   }
@@ -169,75 +180,65 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final currentRoute = widget.currentRoute;
-    final scheme = Theme.of(context).colorScheme;
+    if (!widget._draws) {
+      ShellScope.maybeOf(context)?.reportRoute(widget.currentRoute);
+      return const SizedBox.shrink();
+    }
     final auth = context.watch<AuthState>();
     // A super-admin with several organizations and none picked would only see
     // empty data on org-scoped screens: send them to pick one first.
-    if (auth.needsOrganizationPick && !_orgFreeRoutes.contains(currentRoute)) {
+    if (auth.needsOrganizationPick && !_orgFreeRoutes.contains(widget.currentRoute)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && context.read<AuthState>().needsOrganizationPick) {
           Navigator.of(context).pushReplacementNamed(Routes.organizations);
         }
       });
     }
-    final username = auth.username ?? '';
-    final roleName = auth.roleName;
-    // Accounts (users table) is SUPER_ADMIN-only. Employees/Devices are
-    // permission-gated so BRANCH_ADMIN and ORGANIZATION_OWNER both see them.
-    final canManageUsers = auth.hasPermission('MANAGE_USERS');
-    final canManageEmployees = auth.hasPermission('MANAGE_EMPLOYEES');
-    final canManageRoles = auth.hasPermission('MANAGE_ROLES');
-    final canManageDevices = auth.hasPermission('MANAGE_DEVICES');
+    return Theme(
+      data: sidebarTheme(Theme.of(context)),
+      child: Builder(builder: (themed) => _panel(themed, auth)),
+    );
+  }
 
-    // On phones the screens do not get a pinned sidebar; the shell shows this
-    // same content in a slide-out panel instead.
-    if (!widget.inDrawer && MediaQuery.sizeOf(context).width < 700) {
-      return const SizedBox.shrink();
-    }
-
-    final collapsedWanted = !widget.inDrawer && _collapsed.value;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
-      clipBehavior: Clip.hardEdge,
-      width: widget.inDrawer
-          ? double.infinity
-          : (collapsedWanted ? _kCollapsedWidth : _kExpandedWidth),
-      color: widget.inDrawer ? scheme.surfaceContainerHigh : scheme.surface,
-      // The icon-only layout takes over once the width is small enough, so
-      // nothing overflows while the width animates.
-      child: LayoutBuilder(builder: (context, box) {
-        final compact = !widget.inDrawer && box.maxWidth < 150;
-        return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Top bar: collapse button and, for a super-admin, the organization
-          // the whole session acts as.
-          if (compact)
-            Container(
-              width: double.infinity,
-              color: scheme.primaryContainer,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  IconButton(
-                    tooltip: 'Expand menu',
-                    icon: Icon(Icons.menu, color: scheme.onPrimaryContainer),
-                    onPressed: _toggleCollapsed,
-                  ),
-                  if (!(auth.isSuperAdmin && auth.organizations.isNotEmpty))
-                    Tooltip(
-                      message: auth.appName,
-                      child: SizedBox(
-                        height: 48,
-                        child: Icon(Icons.business_outlined, color: scheme.onPrimaryContainer),
-                      ),
-                    ),
-                  if (auth.isSuperAdmin && auth.organizations.isNotEmpty)
-                    PopupMenuButton<int>(
+  Widget _panel(BuildContext context, AuthState auth) {
+    final app = Theme.of(this.context);
+    final currentRoute = widget.currentRoute;
+    final scheme = Theme.of(context).colorScheme;
+    final canSwitch = auth.isSuperAdmin && auth.organizations.isNotEmpty;
+    final collapsedWanted = !widget.inDrawer && sidebarCollapsed.value;
+    return Material(
+      color: scheme.surface,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        clipBehavior: Clip.hardEdge,
+        decoration: const BoxDecoration(),
+        width: widget.inDrawer
+            ? double.infinity
+            : (collapsedWanted ? _kCollapsedWidth : _kExpandedWidth),
+        // The icon-only layout takes over once the width is small enough, so
+        // nothing overflows while the width animates.
+        child: LayoutBuilder(builder: (context, box) {
+          final compact = !widget.inDrawer && box.maxWidth < 150;
+          final mark = Container(
+            width: 42,
+            height: 42,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(11)),
+            child: Image.asset('assets/brand/mark.png', filterQuality: FilterQuality.medium),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 6), child: Center(child: mark)),
+                if (canSwitch)
+                  Theme(
+                    data: app,
+                    child: PopupMenuButton<int>(
                       tooltip: auth.actingOrganization?.name ?? 'Pick organization',
-                      icon: Icon(Icons.business, color: scheme.onPrimaryContainer),
+                      icon: Icon(Icons.business, color: scheme.onSurface),
                       onSelected: (id) => _pickOrganization(auth, id),
                       itemBuilder: (_) => [
                         for (final o in auth.organizations)
@@ -248,336 +249,89 @@ class _AdminSidebarState extends State<AdminSidebar> {
                           ),
                       ],
                     ),
-                ],
-              ),
-            )
-          else if (!widget.inDrawer || (auth.isSuperAdmin && auth.organizations.isNotEmpty))
-            Container(
-              width: double.infinity,
-              color: scheme.primaryContainer,
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: auth.isSuperAdmin && auth.organizations.isNotEmpty
-                        ? WahaFilterDropdown<int?>(
+                  )
+                else
+                  Tooltip(
+                    message: auth.appName,
+                    child: SizedBox(
+                      height: 40,
+                      child: Icon(Icons.business_outlined, color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+              ] else ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Row(children: [
+                    mark,
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Waha',
+                            style: TextStyle(
+                                fontSize: 17,
+                                height: 1.2,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface)),
+                        const Text('ADMIN',
+                            style: TextStyle(
+                                fontSize: 10,
+                                letterSpacing: 1.6,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.gold)),
+                      ],
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                  child: canSwitch
+                      ? Theme(
+                          data: app,
+                          child: WahaFilterDropdown<int?>(
                             value: auth.actingOrganization?.id,
                             hint: 'Pick organization',
                             expand: true,
-                            fillColor: Color.alphaBlend(
-                                scheme.primary.withValues(alpha: 0.05), scheme.surface),
+                            boxScheme: scheme,
+                            fillColor: Color.alphaBlend(Colors.white10, scheme.surface),
                             items: [
                               for (final o in auth.organizations)
                                 DropdownMenuItem<int?>(value: o.id, child: Text(o.name)),
                             ],
                             onChanged: (id) => _pickOrganization(auth, id),
-                          )
-                        : _organizationLabel(
-                            context, auth.appName),
-                  ),
-                  if (!widget.inDrawer)
-                    IconButton(
-                      tooltip: 'Collapse menu',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.menu_open, color: scheme.onPrimaryContainer),
-                      onPressed: _toggleCollapsed,
-                    ),
-                ],
-              ),
-            ),
-
-          // Nav
-          Expanded(
-            child: _SidebarMode(
-              compact: compact,
-              child: ListView(
-              controller: _navController,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                if (auth.canViewReports)
-                  _NavItem(
-                    icon: Icons.dashboard_outlined,
-                    label: 'Dashboard',
-                    route: Routes.dashboard,
-                    current: currentRoute,
-                    topLevel: true,
-                  ),
-                _NavGroup('Reporting', Icons.bar_chart_outlined, current: currentRoute, children: [
-                if (auth.hasPermission('VIEW_ALL_ORDERS')) _NavItem(
-                  icon: Icons.receipt_long_outlined,
-                  label: 'Orders',
-                  route: Routes.orders,
-                  current: currentRoute,
-                  indent: true,
+                          ),
+                        )
+                      : _organizationLabel(context, auth.appName),
                 ),
-                if (auth.apiLevel >= 3 && auth.hasPermission('VIEW_COUPONS'))
-                  _NavItem(
-                    icon: Icons.confirmation_number_outlined,
-                    label: 'Coupon Sales',
-                    route: Routes.couponReport,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.canViewReports) ...[
-                  _NavItem(
-                    icon: Icons.shopping_bag_outlined,
-                    label: 'Products Sales',
-                    route: Routes.productsSales,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                  _NavItem(
-                    icon: Icons.insert_chart_outlined,
-                    label: 'Charts',
-                    route: Routes.charts,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                ],
-                ]),
-                _NavGroup('Inventory', Icons.warehouse_outlined, current: currentRoute, children: [
-                if (auth.canViewInventoryReports) _NavItem(
-                  icon: Icons.inventory_2_outlined,
-                  label: 'Stock',
-                  route: Routes.inventoryStock,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.canViewInventoryReports) _NavItem(
-                  icon: Icons.north_east_outlined,
-                  label: 'Transfers',
-                  route: Routes.inventoryTransfers,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.canViewInventoryReports) _NavItem(
-                  icon: Icons.south_west_outlined,
-                  label: 'Returns',
-                  route: Routes.inventoryReturns,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.canViewInventoryReports) _NavItem(
-                  icon: Icons.badge_outlined,
-                  label: 'Visits',
-                  route: Routes.inventoryVisits,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.canViewWastes) _NavItem(
-                  icon: Icons.delete_sweep_outlined,
-                  label: 'Wastes',
-                  route: Routes.inventoryWastes,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                ]),
-                _NavGroup('Catalog', Icons.category_outlined, current: currentRoute, children: [
-                if (auth.hasPermission('VIEW_PRODUCTS')) _NavItem(
-                  icon: Icons.grid_view_outlined,
-                  label: 'Products',
-                  route: Routes.products,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.hasPermission('VIEW_PRODUCTS'))
-                  _NavItem(
-                    icon: Icons.search_off_outlined,
-                    label: 'Missing Products',
-                    route: Routes.missingProducts,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                _NavItem(
-                  icon: Icons.category_outlined,
-                  label: 'Categories',
-                  route: Routes.categories,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                ]),
-                _NavGroup('Marketing', Icons.campaign_outlined, current: currentRoute, children: [
-                if (auth.hasPermission('EDIT_RESOURCES')) _NavItem(
-                  icon: Icons.burst_mode_outlined,
-                  label: 'Advertisements',
-                  route: Routes.advertisements,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (auth.hasPermission('EDIT_RESOURCES')) _NavItem(
-                  icon: Icons.web_outlined,
-                  label: 'Pages',
-                  route: Routes.landingPages,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                // Offers exist from backend api level 2; older backends have no endpoint.
-                if (auth.apiLevel >= 2 && auth.hasPermission('VIEW_OFFERS'))
-                  _NavItem(
-                    icon: Icons.local_offer_outlined,
-                    label: 'Offers',
-                    route: Routes.offers,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.apiLevel >= 3 && auth.hasPermission('VIEW_COUPONS'))
-                  _NavItem(
-                    icon: Icons.confirmation_number_outlined,
-                    label: 'Coupons',
-                    route: Routes.coupons,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                ]),
-                _NavGroup('Administration', Icons.admin_panel_settings_outlined, current: currentRoute, children: [
-                if (auth.canManageSettings)
-                  _NavItem(
-                    icon: Icons.tune,
-                    label: 'Organization Settings',
-                    route: Routes.organizationProperties,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.apiLevel >= 7 && auth.canManageSettings)
-                  _NavItem(
-                    icon: Icons.sync_alt,
-                    label: 'Device Sync',
-                    route: Routes.deviceSync,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.hasPermission('MANAGE_STORES')) _NavItem(
-                  icon: Icons.store_outlined,
-                  label: 'Stores',
-                  route: Routes.stores,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                if (canManageUsers)
-                  _NavItem(
-                    icon: Icons.people_outline,
-                    label: 'Accounts',
-                    route: Routes.accounts,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (canManageEmployees)
-                  _NavItem(
-                    icon: Icons.badge_outlined,
-                    label: 'Employees',
-                    route: Routes.employees,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (canManageRoles)
-                  _NavItem(
-                    icon: Icons.admin_panel_settings_outlined,
-                    label: 'Roles',
-                    route: Routes.roles,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.canManagePaymentMethods)
-                  _NavItem(
-                    icon: Icons.payment_outlined,
-                    label: 'Payment Methods',
-                    route: Routes.paymentMethodsGlobal,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.canManageSettings)
-                  _NavItem(
-                    icon: Icons.receipt_outlined,
-                    label: 'Receipt Info',
-                    route: Routes.receiptInfoGlobal,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                if (auth.hasPermission('EDIT_RESOURCES')) _NavItem(
-                  icon: Icons.folder_outlined,
-                  label: 'Files Manager',
-                  route: Routes.resourceExplorerGlobal,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                ]),
-                if (canManageDevices) _NavGroup('Devices Management', Icons.devices_other_outlined, current: currentRoute, children: [
-                  _NavItem(
-                    icon: Icons.devices_outlined,
-                    label: 'Devices',
-                    route: Routes.devices,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                  _NavItem(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Device Logs',
-                    route: Routes.deviceLogs,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                  _NavItem(
-                    icon: Icons.wifi_tethering_outlined,
-                    label: 'Device Status',
-                    route: Routes.deviceStatus,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                ]),
-                if (auth.canManageIntegrations) _NavGroup('Integrations', Icons.extension_outlined, current: currentRoute, children: [
-                _NavItem(
-                  icon: Icons.hub_outlined,
-                  label: 'Odoo',
-                  route: Routes.odooAdmin,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                _NavItem(
-                  icon: Icons.sync_outlined,
-                  label: 'Sync Logs',
-                  route: Routes.integrationLogs,
-                  current: currentRoute,
-                  indent: true,
-                ),
-                // System settings and audit exist from backend api level 3, super-admin only.
-                ]),
-                if (auth.apiLevel >= 3 && auth.hasPermission('MANAGE_SYSTEM')) _NavGroup('System', Icons.settings_outlined, current: currentRoute, children: [
-                  // Only worth a screen when there is a choice to make.
-                  if (auth.organizations.length > 1)
-                    _NavItem(
-                      icon: Icons.apartment_outlined,
-                      label: 'Organizations',
-                      route: Routes.organizations,
-                      current: currentRoute,
-                      indent: true,
-                    ),
-                  _NavItem(
-                    icon: Icons.settings_applications_outlined,
-                    label: 'System Configuration',
-                    route: Routes.systemConfig,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                ]),
-                if (auth.canViewAudit) _NavGroup('Audit', Icons.history_outlined, current: currentRoute, children: [
-                  _NavItem(
-                    icon: Icons.history_outlined,
-                    label: 'Audit',
-                    route: Routes.systemAudit,
-                    current: currentRoute,
-                    indent: true,
-                  ),
-                ]),
               ],
-            ),
-            ),
-          ),
-
-          Divider(height: 1, color: scheme.outlineVariant),
-          _userMenu(context, compact, username, roleName, currentRoute),
-        ],
-        );
-      }),
+              Expanded(
+                child: _SidebarMode(
+                  compact: compact,
+                  child: ListView(
+                    controller: _navController,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    children: [
+                      for (final s in buildNav(auth))
+                        _NavGroup(s.title, s.icon, current: currentRoute, children: [
+                          for (final p in s.pages)
+                            _NavItem(
+                              icon: p.icon,
+                              label: p.label,
+                              route: p.route,
+                              current: currentRoute,
+                              indent: true,
+                            ),
+                        ]),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: scheme.outlineVariant),
+              _userMenu(context, compact, auth.username ?? '', auth.roleName, currentRoute),
+            ],
+          );
+        }),
+      ),
     );
   }
 
@@ -589,27 +343,23 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final avatarId = context.watch<AuthState>().avatarResourceId;
     final avatar = CircleAvatar(
       radius: 16,
-      backgroundColor: scheme.primaryContainer,
+      backgroundColor: AppColors.gold,
       foregroundImage:
           avatarId == null ? null : NetworkImage(ApiClient().resourceUrl(avatarId)),
-      onForegroundImageError: avatarId == null ? null : (_, __) {},
+      onForegroundImageError: avatarId == null ? null : (_, _) {},
       child: initial.isEmpty
-          ? Icon(Icons.person_outline, size: 18, color: scheme.primary)
+          ? const Icon(Icons.person_outline, size: 18, color: AppColors.seed)
           : Text(initial,
-              style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: AppColors.seed, fontWeight: FontWeight.w700)),
     );
-    return PopupMenuButton<String>(
+    final side = Theme.of(context);
+    final app = Theme.of(this.context);
+    final menu = PopupMenuButton<String>(
       tooltip: compact ? '$username · ${roleDisplayName(roleName)}' : '',
       // Opens above the card (beside it when collapsed) so the pointer never
       // lands on an item, Sign out in particular.
       position: PopupMenuPosition.over,
       offset: Offset(compact ? _kCollapsedWidth : 8, -250),
-      color: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
       onSelected: (v) {
         switch (v) {
           case 'profile':
@@ -617,9 +367,9 @@ class _AdminSidebarState extends State<AdminSidebar> {
               Navigator.of(context).pushNamed(Routes.profile);
             }
           case 'about':
-            showAboutInfoDialog(context);
+            showAboutInfoDialog(this.context);
           case 'refresh':
-            _refreshSession(context);
+            _refreshSession(this.context);
           case 'signout':
             context.read<AuthState>().logout();
             Navigator.of(context).pushReplacementNamed(Routes.login);
@@ -653,10 +403,12 @@ class _AdminSidebarState extends State<AdminSidebar> {
             child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.logout_outlined, size: 20, color: scheme.error),
-                title: Text('Sign out', style: TextStyle(color: scheme.error)))),
+                leading: Icon(Icons.logout_outlined, size: 20, color: app.colorScheme.error),
+                title: Text('Sign out', style: TextStyle(color: app.colorScheme.error)))),
       ],
-      child: compact
+      child: Theme(
+        data: side,
+        child: compact
           ? SizedBox(height: 56, width: double.infinity, child: Center(child: avatar))
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -685,7 +437,9 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 ],
               ),
             ),
+      ),
     );
+    return Theme(data: app, child: menu);
   }
 }
 
@@ -717,6 +471,13 @@ class _NavGroupState extends State<_NavGroup> {
   }
 
   @override
+  void didUpdateWidget(_NavGroup old) {
+    super.didUpdateWidget(old);
+    // The screen can name its menu entry after the first frame.
+    if (old.current != widget.current && _holdsCurrent) _openGroups.add(widget.title);
+  }
+
+  @override
   Widget build(BuildContext context) {
     // A group whose items are all hidden by permissions is not shown at all.
     if (widget.children.isEmpty) return const SizedBox.shrink();
@@ -736,39 +497,49 @@ class _NavGroupState extends State<_NavGroup> {
     final active = _holdsCurrent;
     final color = active ? scheme.primary : scheme.onSurface;
     if (_SidebarMode.of(context)) {
-      // Icon only; the items open in a floating menu beside the sidebar.
+      // Icon only; the items open in a floating menu beside the sidebar, drawn
+      // in the app's colours rather than the sidebar's.
       final items = widget.children.whereType<_NavItem>().toList();
+      final app = Theme.of(Navigator.of(context).context);
       return Material(
         color: active ? scheme.primaryContainer : Colors.transparent,
-        child: PopupMenuButton<String>(
-          tooltip: widget.title,
-          position: PopupMenuPosition.over,
-          offset: const Offset(_kCollapsedWidth, 0),
-          onSelected: (route) {
-            if (route != widget.current) {
-              Navigator.of(context).pushReplacementNamed(route);
-            }
-          },
-          itemBuilder: (_) => [
-            for (final i in items)
-              PopupMenuItem<String>(
-                value: i.route,
-                child: Row(children: [
-                  Icon(i.icon,
-                      size: 18,
-                      color: i.route == widget.current ? scheme.primary : scheme.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  Text(i.label,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: i.route == widget.current ? FontWeight.w600 : FontWeight.normal)),
-                ]),
-              ),
-          ],
-          child: SizedBox(
-            height: 48,
-            width: double.infinity,
-            child: Icon(widget.icon, size: 22, color: active ? scheme.primary : scheme.onSurfaceVariant),
+        borderRadius: BorderRadius.circular(10),
+        child: Theme(
+          data: app,
+          child: PopupMenuButton<String>(
+            tooltip: widget.title,
+            position: PopupMenuPosition.over,
+            offset: const Offset(_kCollapsedWidth, 0),
+            onSelected: (route) {
+              if (route != widget.current) {
+                Navigator.of(context).pushReplacementNamed(route);
+              }
+            },
+            itemBuilder: (_) => [
+              for (final i in items)
+                PopupMenuItem<String>(
+                  value: i.route,
+                  child: Row(children: [
+                    Icon(i.icon,
+                        size: 18,
+                        color: i.route == widget.current
+                            ? app.colorScheme.primary
+                            : app.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Text(i.label,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                i.route == widget.current ? FontWeight.w600 : FontWeight.normal)),
+                  ]),
+                ),
+            ],
+            child: SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: Icon(widget.icon,
+                  size: 22, color: active ? scheme.primary : scheme.onSurfaceVariant),
+            ),
           ),
         ),
       );
@@ -776,9 +547,13 @@ class _NavGroupState extends State<_NavGroup> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Material(
-          // Group titles are tinted so they stand out from the items below.
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          child: Material(
+          // A closed section holding the current page stays marked.
           color: active && !open ? scheme.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => setState(() {
               if (open) {
@@ -788,7 +563,7 @@ class _NavGroupState extends State<_NavGroup> {
               }
             }),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
               child: Row(
                 children: [
                   Icon(widget.icon, size: 20, color: color),
@@ -809,6 +584,7 @@ class _NavGroupState extends State<_NavGroup> {
               ),
             ),
           ),
+        ),
         ),
         if (open) ...widget.children,
       ],
@@ -860,30 +636,33 @@ class _NavItem extends StatelessWidget {
         ),
       );
     }
-    return Material(
-      color: selected ? scheme.primaryContainer : Colors.transparent,
-      child: ListTile(
-        selected: selected,
-        contentPadding: EdgeInsets.only(left: indent ? 28 : 16, right: 16),
-        leading: Icon(icon,
-            color: selected ? scheme.primary : scheme.onSurfaceVariant,
-            size: 20),
-        minLeadingWidth: topLevel ? 20 : null,
-        horizontalTitleGap: topLevel ? 12 : null,
-        title: Text(label,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: topLevel ? 14 : 13,
-                fontWeight: topLevel
-                    ? FontWeight.w700
-                    : (selected ? FontWeight.w600 : FontWeight.normal),
-                color: selected ? scheme.primary : scheme.onSurface)),
-        dense: true,
-        onTap: () {
-          if (!selected) Navigator.of(context).pushReplacementNamed(route);
-        },
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: EdgeInsets.only(left: indent ? 18 : 8, right: 8),
+          leading: Icon(icon,
+              color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant, size: 20),
+          minLeadingWidth: 20,
+          horizontalTitleGap: 12,
+          title: Text(label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: topLevel ? 14 : 13,
+                  fontWeight: topLevel
+                      ? FontWeight.w700
+                      : (selected ? FontWeight.w600 : FontWeight.normal),
+                  color: selected ? scheme.onPrimaryContainer : scheme.onSurface)),
+          dense: true,
+          onTap: () {
+            if (!selected) Navigator.of(context).pushReplacementNamed(route);
+          },
+        ),
       ),
     );
   }

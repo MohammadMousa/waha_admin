@@ -30,7 +30,7 @@ class RevenueChart extends StatelessWidget {
         clipData: const FlClipData.all(),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xFF2D3748),
+            getTooltipColor: (_) => const Color(0xFF2A1A1D),
             getTooltipItems: (spots) => spots.map((s) => LineTooltipItem(
               s.y >= 1000 ? '${(s.y / 1000).toStringAsFixed(1)}k' : s.y.toStringAsFixed(0),
               const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),

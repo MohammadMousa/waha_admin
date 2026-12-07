@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../theme/brand.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -51,9 +52,9 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
   };
 
   static const _pageColors = {
-    'KIOSK_LANDING':    Color(0xFF5C6BC0),
-    'SHOPPING_LANDING': Color(0xFF26A69A),
-    'CLIENT_LANDING':   Color(0xFFEF7C4F),
+    'KIOSK_LANDING':    AppColors.primary,
+    'SHOPPING_LANDING': Color(0xFF00948C),
+    'CLIENT_LANDING':   Color(0xFFC48712),
   };
 
   @override
@@ -212,17 +213,13 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
 
   Widget _buildHeader(ColorScheme scheme) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+      padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('Landing Pages',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700)),
+              PageTitle('Landing Pages'),
               const Spacer(),
               if (_loadingPages)
                 const SizedBox(width: 18, height: 18,

@@ -394,14 +394,10 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
             child: Column(
               children: [
                 Container(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 12),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 12),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Odoo Integration',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      PageTitle('Odoo Integration'),
                       const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.refresh_outlined),

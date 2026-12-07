@@ -294,8 +294,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
 
   Widget _header(ColorScheme scheme, {bool narrow = false}) {
     final auth = context.watch<AuthState>();
-    final title = Text('Inventory Wastes',
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700));
+    final title = PageTitle('Inventory Wastes');
     final actions = <Widget>[
         if (_loading)
           const Padding(

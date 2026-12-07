@@ -5,6 +5,7 @@ import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
+import '../theme/brand.dart';
 import '../widgets/adaptive_shell.dart';
 import '../widgets/admin_sidebar.dart';
 import '../widgets/kpi_card.dart';
@@ -190,7 +191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               // ── Revenue by months bar chart ──────────────
                               _ChartCard(
                                 title: 'Revenue by months',
-                                unit: '﷼',
+                                unit: riyalSign,
                                 periods: const ['6m', '1y', '2y'],
                                 selected: _monthlyPeriod,
                                 onPeriod: (p) {
@@ -275,11 +276,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         children: [
-          Text('Dashboard',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700)),
+          PageTitle('Dashboard'),
           const Spacer(),
           WahaFilterDropdown<int?>(
             value: selectedStoreId,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/adaptive_shell.dart';
 import '../models/category.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -150,11 +151,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text('Categories — ${widget.store.name}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        child: PageTitle('Categories — ${widget.store.name}'),
                       ),
                       IconButton(
                           icon: const Icon(Icons.refresh_outlined),

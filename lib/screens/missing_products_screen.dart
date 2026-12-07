@@ -242,15 +242,10 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Missing Products',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 24),
+                      PageTitle('Missing Products'),
                       SegmentedButton<String>(
                         showSelectedIcon: false,
                         segments: const [

@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/brand.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -166,12 +167,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 16),
-                  child: Text('Charts',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 16),
+                  child: PageTitle('Charts'),
                 ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -697,13 +694,12 @@ class _MiniPiePainter extends CustomPainter {
   final Color color;
   const _MiniPiePainter(this.color);
 
-  // Fixed vivid palette — looks good regardless of the card's tint color
-  static const _slices = [
-    (0.32, Color(0xFF4FC3F7)),
-    (0.23, Color(0xFFFF8A65)),
-    (0.20, Color(0xFF81C784)),
-    (0.15, Color(0xFFCE93D8)),
-    (0.10, Color(0xFFFFD54F)),
+  static final _slices = [
+    (0.32, AppColors.chart[0]),
+    (0.23, AppColors.chart[1]),
+    (0.20, AppColors.chart[2]),
+    (0.15, AppColors.chart[3]),
+    (0.10, AppColors.chart[4]),
   ];
 
   @override
@@ -864,11 +860,7 @@ class _PieChart extends StatelessWidget {
   final List<Map<String, dynamic>> data;
   const _PieChart({required this.data});
 
-  static const _palette = [
-    Color(0xFF7C7CED), Color(0xFF4CAF50), Color(0xFFFF9800),
-    Color(0xFFE91E63), Color(0xFF00BCD4), Color(0xFF9C27B0),
-    Color(0xFF795548), Color(0xFF607D8B),
-  ];
+  static const _palette = AppColors.chart;
 
   @override
   Widget build(BuildContext context) {
@@ -1015,7 +1007,7 @@ class _SeriesChart extends StatelessWidget {
           return BarChartGroupData(x: e.key, barRods: [
             BarChartRodData(
               toY: v,
-              color: const Color(0xFF7C7CED),
+              color: AppColors.primary,
               width: (320 / data.length).clamp(6.0, 24.0),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(3)),
@@ -1046,12 +1038,12 @@ class _SeriesChart extends StatelessWidget {
           isCurved: true,
           curveSmoothness: 0.15,
           preventCurveOverShooting: true,
-          color: const Color(0xFF7C7CED),
+          color: AppColors.primary,
           barWidth: 2,
           dotData: FlDotData(show: data.length <= 12),
           belowBarData: BarAreaData(
             show: true,
-            color: const Color(0xFF7C7CED).withValues(alpha: 0.08),
+            color: AppColors.primary.withValues(alpha: 0.08),
           ),
         ),
       ],

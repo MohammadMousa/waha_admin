@@ -208,14 +208,10 @@ class _CouponsScreenState extends State<CouponsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Coupons',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      PageTitle('Coupons'),
                       const Spacer(),
                       IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
                       if (canManage) ...[

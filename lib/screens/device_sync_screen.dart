@@ -373,14 +373,9 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView(
-                    padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 100),
+                    padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 100),
                     children: [
-                      Text('Device Sync',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 6),
+                      PageTitle('Device Sync'),
                       Text(
                         'Devices pick up a change here at their next sync'
                         '${interval == null ? '' : ' (every ${_periodWords(interval, 'M')})'}. '

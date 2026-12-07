@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/brand.dart';
 import '../utils/chart_ticks.dart';
 
 class MonthlyBarChart extends StatelessWidget {
@@ -132,9 +133,9 @@ class MonthlyBarChart extends StatelessWidget {
             barRods: [
               BarChartRodData(
                 toY: v,
-                color: const Color(0xFF7C7CED).withValues(alpha: isPartial ? 0.35 : 1),
+                color: AppColors.primary.withValues(alpha: isPartial ? 0.35 : 1),
                 borderSide: isPartial
-                    ? const BorderSide(color: Color(0xFF7C7CED), width: 1)
+                    ? const BorderSide(color: AppColors.primary, width: 1)
                     : BorderSide.none,
                 width: 22,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),

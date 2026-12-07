@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
+import '../theme/brand.dart';
 import '../widgets/adaptive_shell.dart';
 import '../widgets/admin_sidebar.dart';
 import '../widgets/product_image.dart';
@@ -572,7 +573,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                         const TextInputType.numberWithOptions(
                                             decimal: true),
                                     decoration: const InputDecoration(
-                                      labelText: 'Price (﷼)',
+                                      labelText: 'Price ($riyalSign)',
                                       isDense: true,
                                     ),
                                   ),

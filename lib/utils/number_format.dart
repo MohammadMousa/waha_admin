@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../theme/brand.dart';
+
 // Standard number display for the whole admin UI: thousands separators on
 // anything above 3 digits (human lead's UI/UX rule, 2026-09-25).
 final _money = NumberFormat('#,##0.00');
@@ -8,11 +10,11 @@ final _count = NumberFormat('#,##0');
 /// 5422000 -> "5,422,000.00" (money and other decimal values, always 2 dp).
 String fmtMoney(dynamic v) => _money.format(((v as num?) ?? 0).toDouble());
 
-/// 5422 -> "5,422.00 ﷼": money with its currency, the Saudi riyal as its
-/// symbol (shown as the new riyal sign) and any other currency as its code.
+/// 5422 -> "5,422.00 ⃁": money with its currency, the Saudi riyal as its
+/// sign and any other currency as its code.
 String fmtCurrency(dynamic v, [String? currency]) {
   final c = (currency ?? 'SAR').toUpperCase();
-  return c == 'SAR' ? '${fmtMoney(v)} ﷼' : '${fmtMoney(v)} $c';
+  return c == 'SAR' ? '${fmtMoney(v)} $riyalSign' : '${fmtMoney(v)} $c';
 }
 
 /// 103000 -> "103,000" (whole counts).

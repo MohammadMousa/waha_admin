@@ -59,6 +59,8 @@ import 'screens/stores_screen.dart';
 import 'screens/audit_screen.dart';
 import 'screens/system_config_screen.dart';
 import 'state/auth_state.dart';
+import 'state/theme_state.dart';
+import 'theme/brand.dart';
 import 'services/app_info.dart';
 import 'config/app_config.dart';
 
@@ -66,9 +68,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.init();
   await AppInfo.init();
+  final themeState = ThemeState();
+  await themeState.init();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthState()),
+        ChangeNotifierProvider.value(value: themeState),
+      ],
       child: const WahaAdminApp(),
     ),
   );
@@ -82,18 +89,21 @@ class WahaAdminApp extends StatelessWidget {
     return MaterialApp(
       title: 'Waha Admin',
       debugShowCheckedModeBanner: false,
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: context.watch<ThemeState>().mode,
       onGenerateRoute: (settings) => _withShell(settings, _route(settings)),
       home: const _Initializer(),
     );
   }
 
-  /// On narrow (phone) widths every signed-in screen gets a top bar with a menu
-  /// button and a slide-out navigation panel; wide screens are left untouched.
+  /// Every signed-in screen gets the menu and the top bar around it.
   Route<dynamic>? _withShell(RouteSettings settings, Route<dynamic>? route) {
-    if (route is! MaterialPageRoute || settings.name == Routes.login) return route;
+    if (route is! MaterialPageRoute ||
+        settings.name == Routes.login ||
+        settings.name == Routes.register) {
+      return route;
+    }
     return MaterialPageRoute(
       settings: settings,
       builder: (c) => AdaptiveShell(currentRoute: settings.name ?? '', child: route.builder(c)),
@@ -363,50 +373,6 @@ class WahaAdminApp extends StatelessWidget {
           return MaterialPageRoute(
               builder: (_) => const LoginScreen(), settings: settings);
       }
-  }
-
-  ThemeData _buildTheme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF5C6BC0),
-        brightness: brightness,
-      ),
-      scaffoldBackgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F6FA),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      // One look for every text field and drop-down in the app.
-      inputDecorationTheme: () {
-        final scheme = ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5C6BC0),
-          brightness: brightness,
-        );
-        OutlineInputBorder soft(Color c, [double w = 1]) => OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: c, width: w),
-            );
-        return InputDecorationTheme(
-          filled: true,
-          fillColor: scheme.surface,
-          border: soft(scheme.outlineVariant),
-          enabledBorder: soft(scheme.outlineVariant),
-          focusedBorder: soft(scheme.primary, 1.5),
-          errorBorder: soft(scheme.error),
-          focusedErrorBorder: soft(scheme.error, 1.5),
-        );
-      }(),
-      fontFamily: 'Inter',
-      // Inter has no Arabic glyphs at all — without an explicit fallback,
-      // Arabic text (product/category names, etc.) renders as empty tofu
-      // boxes instead of silently falling back to the browser default the
-      // way Latin text does. Loaded alongside Inter in web/index.html.
-      fontFamilyFallback: const ['Noto Sans Arabic'],
-    );
   }
 }
 

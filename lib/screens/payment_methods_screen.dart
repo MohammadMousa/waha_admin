@@ -116,18 +116,14 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
               children: [
                 // Header
                 Container(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 16),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 16),
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
                   ),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Payment Methods',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      PageTitle('Payment Methods'),
                       const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.refresh_outlined),

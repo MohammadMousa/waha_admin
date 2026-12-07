@@ -306,12 +306,10 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
   }
 
   Widget _buildHeader(ColorScheme scheme) => Container(
-        padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
+        padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            Text('Sync Logs',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700)),
+            PageTitle('Sync Logs'),
             const Spacer(),
             if (_loading)
               const Padding(

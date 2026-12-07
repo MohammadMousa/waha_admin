@@ -137,15 +137,10 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 8),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      Text('Device Status',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 12),
+                      PageTitle('Device Status'),
                       if (_monitoring == false)
                         _InfoChip('Monitoring off', Colors.grey)
                       else if (_heartbeatMinutes != null)

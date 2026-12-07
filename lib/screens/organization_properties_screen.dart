@@ -460,12 +460,8 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 24, pagePad(context), 0),
-                  child: Text('Organization Settings',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
+                  child: PageTitle('Organization Settings'),
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(pagePad(context), 4, pagePad(context), 0),
