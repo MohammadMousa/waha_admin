@@ -13,7 +13,7 @@ import '../widgets/framed_card.dart';
 
 /// Per-organization settings of the tables devices pull (api level 7): each
 /// can be switched off, and/or given an expiration period (how long a device
-/// may go without checking it again).
+/// may go without checking it again). Reset removes a table's settings.
 class DeviceSyncScreen extends StatefulWidget {
   const DeviceSyncScreen({super.key});
 
@@ -50,6 +50,12 @@ const _tableTexts = <String, _TableText>{
 };
 
 _TableText _textFor(String table) => _tableTexts[table] ?? _TableText(table, '');
+
+/// Whether Reset would change anything: off, an expiration period, or an own note.
+bool _canReset(Map<String, dynamic> item) =>
+    item['active'] == false ||
+    '${item['expirationPeriod'] ?? ''}'.isNotEmpty ||
+    item['customDescription'] == true;
 
 // ── Expiration period: "30S", "5M", "2H", "1D" ──────────────────────────────
 
@@ -140,7 +146,15 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
       setState(() {
         _items = [
           for (final item in _items)
-            if (item['table'] == table) {...item, ...changes} else item,
+            if (item['table'] == table)
+              {
+                ...item,
+                ...changes,
+                if (changes.containsKey('description'))
+                  'customDescription': '${changes['description'] ?? ''}'.isNotEmpty,
+              }
+            else
+              item,
         ];
       });
     } on ApiException catch (e) {
@@ -177,6 +191,53 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
       ),
     );
     return ok == true && mounted;
+  }
+
+  Future<void> _reset(List<Map<String, dynamic>> items) async {
+    final tables = [for (final item in items) item['table'] as String];
+    final names = tables.map((t) => _textFor(t).name).toList();
+    final losesNote = items.any((i) => i['customDescription'] == true);
+    final ok = await _confirm(
+      title: tables.length == 1 ? 'Reset ${names.first}?' : 'Reset all?',
+      message: '${tables.length == 1 ? '' : '${names.join(', ')}\n\n'}'
+          'Switched on and checked at every sync again.'
+          '${losesNote ? ' Your description is removed too.' : ''}',
+      action: 'Reset',
+    );
+    if (!ok) return;
+    final token = _token;
+    if (token == null) { _redirectLogin(); return; }
+    setState(() => _saving.addAll(tables));
+    var done = 0;
+    String? failure;
+    try {
+      for (final table in tables) {
+        await ApiClient().deleteSyncTable(token, table);
+        done++;
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) { _redirectLogin(); return; }
+      failure = e.statusCode == 405 ? 'This server does not support Reset yet.' : e.message;
+    } catch (e) {
+      failure = 'Reset failed: $e';
+    }
+    // Read again: the server supplies the default descriptions.
+    try {
+      final fresh = await ApiClient().getSyncTables(token);
+      if (mounted) setState(() => _items = fresh);
+    } catch (e) {
+      failure ??= 'Could not reload the settings: $e';
+    }
+    if (!mounted) return;
+    setState(() => _saving.removeAll(tables));
+    if (failure != null) {
+      await showErrorDialog(
+          context,
+          tables.length == 1
+              ? failure
+              : '${fmtCount(done)} of ${fmtCount(tables.length)} tables were reset. $failure');
+    }
   }
 
   Future<void> _toggle(Map<String, dynamic> item, bool active) async {
@@ -274,6 +335,12 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                     width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
               )
             else ...[
+              if (_canReset(item))
+                IconButton(
+                  icon: const Icon(Icons.restart_alt, size: 20),
+                  tooltip: 'Reset',
+                  onPressed: () => _reset([item]),
+                ),
               Switch(value: active, onChanged: (v) => _toggle(item, v)),
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 20),
@@ -295,6 +362,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
     }
     final scheme = Theme.of(context).colorScheme;
     final interval = _intervalMinutes;
+    final resettable = _items.where(_canReset).toList();
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       body: Row(
@@ -320,6 +388,17 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                         style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 16),
+                      if (resettable.isNotEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.restart_alt, size: 18),
+                            label: const Text('Reset all'),
+                            onPressed: _saving.isEmpty ? () => _reset(resettable) : null,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       if (_items.isEmpty)
                         Align(
                           alignment: Alignment.centerLeft,

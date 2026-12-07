@@ -417,7 +417,7 @@ class _OverviewCard extends StatelessWidget {
             const SizedBox(height: 20),
             _OverviewRow(
               icon: Icons.track_changes_outlined,
-              value: fmtMoney(kpis['avgRevenuePerKiosk']),
+              value: fmtCurrency(kpis['avgRevenuePerKiosk']),
               label: 'Average Revenue Per Kiosk',
               scheme: scheme,
             ),

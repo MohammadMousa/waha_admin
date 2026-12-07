@@ -1,6 +1,8 @@
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../models/device.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
+import '../utils/device_log_export.dart';
 import '../utils/number_format.dart';
 import '../widgets/adaptive_shell.dart';
 import '../widgets/admin_sidebar.dart';
@@ -18,7 +21,7 @@ import '../widgets/waha_filter_controls.dart';
 import '../widgets/waha_pagination_bar.dart';
 
 /// Admin view of the text trace logs uploaded by kiosk devices: newest first,
-/// filter by device/date, open in a new tab, multi-select delete.
+/// filter by device/date, open in a new tab or download, multi-select delete.
 class DeviceLogsScreen extends StatefulWidget {
   const DeviceLogsScreen({super.key});
 
@@ -42,6 +45,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
   final Set<int> _selected = {};
 
   bool _loading = true;
+  bool _downloading = false;
   String? _error;
 
   @override
@@ -148,10 +152,60 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
     }
   }
 
+  List<Map<String, dynamic>> get _selectedRows =>
+      _items.where((r) => _selected.contains((r['id'] as num).toInt())).toList();
+
+  void _saveFile(String name, Object content, String mime) {
+    final url = html.Url.createObjectUrlFromBlob(html.Blob([content], mime));
+    html.AnchorElement(href: url)
+      ..setAttribute('download', name)
+      ..click();
+    Future.delayed(const Duration(seconds: 1), () => html.Url.revokeObjectUrl(url));
+  }
+
+  // Every log is fetched before a file is built: if one fails there is no file,
+  // so a download is never silently incomplete.
+  Future<void> _download(List<Map<String, dynamic>> rows, {bool zip = false}) async {
+    final token = _token;
+    if (token == null || rows.isEmpty || _downloading) return;
+    if (!zip && rows.length > kMaxMergedLogs) {
+      await showErrorDialog(context,
+          'Only ${fmtCount(kMaxMergedLogs)} logs can be merged into one text file. '
+          'Select fewer logs, or download them as a zip.');
+      return;
+    }
+    setState(() => _downloading = true);
+    try {
+      final logs = <DeviceLog>[];
+      for (final row in rows) {
+        final text = await ApiClient().getDeviceLogText((row['id'] as num).toInt(), token: token);
+        logs.add((row: row, text: text));
+      }
+      if (!mounted) return;
+      const textType = 'text/plain;charset=utf-8';
+      if (zip) {
+        _saveFile(logBundleName(logs.length, 'zip', DateTime.now()),
+            Uint8List.fromList(zipLogs(logs)), 'application/zip');
+      } else if (logs.length == 1) {
+        _saveFile(logFileName(logs.first.row), logs.first.text, textType);
+      } else {
+        _saveFile(logBundleName(logs.length, 'txt', DateTime.now()), mergeLogs(logs), textType);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) { _redirectLogin(); return; }
+      await showErrorDialog(context, 'Nothing was downloaded. ${e.message}');
+    } catch (e) {
+      if (mounted) await showErrorDialog(context, 'Nothing was downloaded. $e');
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
   Future<void> _deleteSelected() async {
     final token = _token;
     if (token == null || _selected.isEmpty) return;
-    final chosen = _items.where((r) => _selected.contains((r['id'] as num).toInt())).toList();
+    final chosen = _selectedRows;
     final size = chosen.fold<int>(0, (a, r) => a + ((r['sizeBytes'] as num?)?.toInt() ?? 0));
     final ok = await showDialog<bool>(
       context: context,
@@ -225,11 +279,40 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
               Text('${fmtCount(_totalCount)} logs · ${fmtSize(_totalSize)}',
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
             const Spacer(),
-            if (_loading)
+            if (_loading || _downloading)
               const Padding(
                 padding: EdgeInsets.only(right: 12),
                 child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
               ),
+            if (_selected.length == 1)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Download'),
+                onPressed: _downloading ? null : () => _download(_selectedRows),
+              ),
+            if (_selected.length > 1)
+              MenuAnchor(
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.description_outlined, size: 18),
+                    onPressed: () => _download(_selectedRows),
+                    child: const Text('One merged .txt'),
+                  ),
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.folder_zip_outlined, size: 18),
+                    onPressed: () => _download(_selectedRows, zip: true),
+                    child: const Text('Zip of separate files'),
+                  ),
+                ],
+                builder: (_, menu, _) => OutlinedButton.icon(
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: Text('Download ${fmtCount(_selected.length)}'),
+                  onPressed: _downloading
+                      ? null
+                      : () => menu.isOpen ? menu.close() : menu.open(),
+                ),
+              ),
+            if (_selected.isNotEmpty) const SizedBox(width: 8),
             if (_selected.isNotEmpty)
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: scheme.error),
@@ -363,11 +446,18 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
                                   DataCell(Text('${row['deviceName'] ?? row['deviceId'] ?? '—'}')),
                                   DataCell(Text('${row['storeName'] ?? '—'}')),
                                   DataCell(Text(fmtSize(row['sizeBytes']))),
-                                  DataCell(TextButton.icon(
-                                    icon: const Icon(Icons.open_in_new, size: 16),
-                                    label: const Text('Open'),
-                                    onPressed: () => _open(row),
-                                  )),
+                                  DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.open_in_new, size: 16),
+                                      label: const Text('Open'),
+                                      onPressed: () => _open(row),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.download_outlined, size: 18),
+                                      tooltip: 'Download',
+                                      onPressed: _downloading ? null : () => _download([row]),
+                                    ),
+                                  ])),
                                 ],
                               );
                             }).toList(),

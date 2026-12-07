@@ -317,6 +317,17 @@ class ApiClient {
     throw ApiException(resp.statusCode, _extractMessage(resp));
   }
 
+  /// Removes the organization's settings row, so the table is back to the
+  /// defaults: on, no expiration period, default description.
+  Future<void> deleteSyncTable(String token, String table) async {
+    final resp = await _http.delete(
+      _uri('/api/admin/sync/tables/${Uri.encodeComponent(table)}'),
+      headers: _headers(token: token),
+    );
+    if (resp.statusCode == 204 || resp.statusCode == 200) return;
+    throw ApiException(resp.statusCode, _extractMessage(resp));
+  }
+
   // ── Dashboard ─────────────────────────────────────────────────────────────
 
   Future<Map<String, dynamic>> getDashboardKpis(String token, {int? storeId}) async {

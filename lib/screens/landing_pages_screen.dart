@@ -36,28 +36,24 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
     'KIOSK_LANDING',
     'SHOPPING_LANDING',
     'CLIENT_LANDING',
-    'ADMIN_LANDING',
   ];
 
   static const _pageLabels = {
     'KIOSK_LANDING':    'Kiosk Landing',
     'SHOPPING_LANDING': 'Shopping Landing',
     'CLIENT_LANDING':   'Client Landing',
-    'ADMIN_LANDING':    'Admin Landing',
   };
 
   static const _pageIcons = {
     'KIOSK_LANDING':    Icons.point_of_sale_outlined,
     'SHOPPING_LANDING': Icons.shopping_bag_outlined,
     'CLIENT_LANDING':   Icons.phone_android_outlined,
-    'ADMIN_LANDING':    Icons.admin_panel_settings_outlined,
   };
 
   static const _pageColors = {
     'KIOSK_LANDING':    Color(0xFF5C6BC0),
     'SHOPPING_LANDING': Color(0xFF26A69A),
     'CLIENT_LANDING':   Color(0xFFEF7C4F),
-    'ADMIN_LANDING':    Color(0xFF7E57C2),
   };
 
   @override

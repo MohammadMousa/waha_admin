@@ -436,7 +436,6 @@ $slideHtml
     'KIOSK_LANDING'    => 'Kiosk Landing',
     'SHOPPING_LANDING' => 'Shopping Landing',
     'CLIENT_LANDING'   => 'Client Landing',
-    'ADMIN_LANDING'    => 'Admin Landing',
     _                  => key,
   };
 }
