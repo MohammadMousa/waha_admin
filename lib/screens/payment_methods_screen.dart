@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/payment_labels.dart';
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/payment_method.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -57,15 +60,15 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     final newActive = !method.effectiveActive;
     final token = context.read<AuthState>().token;
     if (_isGlobal) {
-      final name = (method.displayName?['en'] as String?) ?? method.key;
+      final name = parseLocalizedName(method.displayName, fallback: method.key);
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(newActive ? 'Turn on payment method?' : 'Turn off payment method?'),
-          content: Text('"$name" will be ${newActive ? 'turned on' : 'turned off'}.'),
+          title: Text(newActive ? context.l.turnOnQ : context.l.turnOffQ),
+          content: Text(newActive ? context.l.turnedOnBody(name) : context.l.turnedOffBody(name)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.confirm)),
           ],
         ),
       );
@@ -74,13 +77,13 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const PopScope(
+      builder: (_) => PopScope(
         canPop: false,
         child: Center(child: Card(child: Padding(padding: EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Saving…'),
+              Text(context.l.saving),
             ])))),
       ),
     );
@@ -97,7 +100,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      showErrorDialog(context, 'Failed: $e');
+      showErrorDialog(context, context.l.failedError('$e'));
     }
   }
 
@@ -123,13 +126,9 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   ),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Payment Methods'),
+                      PageTitle(context.l.navPaymentMethods),
                       const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.refresh_outlined),
-                        tooltip: 'Refresh',
-                        onPressed: _loading ? null : _load,
-                      ),
+                      PageRefresh(onPressed: _loading ? null : _load),
                     ],
                   ),
                 ),
@@ -141,10 +140,10 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Text(_error!, style: TextStyle(color: scheme.error)),
                               const SizedBox(height: 12),
-                              OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                              OutlinedButton(onPressed: _load, child: Text(context.l.retry)),
                             ]))
                           : _methods.isEmpty
-                              ? Center(child: Text('No payment methods configured',
+                              ? Center(child: Text(context.l.noPaymentMethods,
                                   style: TextStyle(color: scheme.outline)))
                               : ListView.separated(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -152,7 +151,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 16),
                                   itemBuilder: (_, i) {
                                     final m = _methods[i];
-                                    final name = (m.displayName?['en'] as String?) ?? m.key;
+                                    final name = parseLocalizedName(m.displayName, fallback: m.key);
                                     return ListTile(
                                       leading: ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
@@ -171,13 +170,13 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                                       ),
                                       title: Text(name,
                                           style: const TextStyle(fontWeight: FontWeight.w500)),
-                                      subtitle: Text(m.provider,
+                                      subtitle: Text(paymentLabel(context.l, m.provider),
                                           style: TextStyle(fontSize: 12, color: scheme.outline)),
                                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                                         if (_isGlobal)
                                           IconButton(
                                             icon: const Icon(Icons.edit_outlined),
-                                            tooltip: 'Edit',
+                                            tooltip: context.l.edit,
                                             onPressed: () => _edit(m),
                                           ),
                                         Switch(

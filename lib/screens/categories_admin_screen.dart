@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/category.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -66,11 +68,11 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
 
   Future<void> _delete(Category cat) async {
     final token = context.read<AuthState>().token!;
-    final name = (cat.name['en'] ?? cat.name['ar'] ?? '').toString();
+    final name = parseLocalizedName(cat.name, fallback: '');
     final done = await confirmAndDelete(
       context,
-      title: 'Delete category?',
-      message: 'Delete "$name" permanently? This cannot be undone.',
+      title: context.l.deleteCategory,
+      message: context.l.deletePermanently(name),
       action: () => ApiClient().deleteCategory(cat.id, token: token),
     );
     if (done && mounted) _load();
@@ -79,7 +81,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
   void _openEdit(Category cat) {
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     Navigator.of(context)
@@ -99,7 +101,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
   void _openCreate() {
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     Navigator.of(context)
@@ -129,7 +131,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageTitle('Categories'),
+        PageTitle(context.l.navCategories),
         if (_canCreate)
           Padding(
             padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
@@ -137,7 +139,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
               alignment: AlignmentDirectional.centerEnd,
               child: FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('New Category'),
+                label: Text(context.l.newCategory),
                 onPressed: _openCreate,
               ),
             ),
@@ -153,7 +155,7 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(_error!, style: TextStyle(color: scheme.error)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _load, child: const Text('Retry')),
+        FilledButton(onPressed: _load, child: Text(context.l.retry)),
       ]));
     }
     if (_categories == null || _categories!.isEmpty) {
@@ -161,12 +163,12 @@ class _CategoriesAdminScreenState extends State<CategoriesAdminScreen> {
         Icon(Icons.category_outlined, size: 64,
             color: scheme.outline.withValues(alpha: 0.5)),
         const SizedBox(height: 16),
-        Text('No categories yet', style: TextStyle(color: scheme.outline)),
+        Text(context.l.noCategoriesYet, style: TextStyle(color: scheme.outline)),
         const SizedBox(height: 16),
         if (_canCreate) FilledButton.icon(
           onPressed: _openCreate,
           icon: const Icon(Icons.add),
-          label: const Text('Add category'),
+          label: Text(context.l.addCategory),
         ),
       ]));
     }

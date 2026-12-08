@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'preferences_dialog.dart';
+import '../state/menu_prefs.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -10,7 +13,6 @@ import 'error_dialog.dart';
 import 'about_dialog.dart';
 import 'adaptive_shell.dart';
 import 'nav_model.dart';
-import 'waha_filter_controls.dart';
 
 // The shell of every route mounts its own sidebar and each route owns its own
 // PageStorageBucket (see Flutter's ModalRoute), so a PageStorageKey alone
@@ -82,7 +84,10 @@ class _AdminSidebarState extends State<AdminSidebar> {
     _navController.addListener(() => _navScrollOffset = _navController.offset);
     sidebarCollapsed.addListener(_onCollapsedChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget._draws) _loadAvatar();
+      if (widget._draws) {
+        _loadAvatar();
+        _loadOrganizationName();
+      }
     });
     if (!_collapsedLoaded) {
       _collapsedLoaded = true;
@@ -92,30 +97,30 @@ class _AdminSidebarState extends State<AdminSidebar> {
     }
   }
 
-  /// Organization shown as a plain label (no arrow, not clickable) when the
-  /// person cannot switch organizations.
-  Widget _organizationLabel(BuildContext context, String? name) {
-    if (name == null || name.isEmpty) return const SizedBox.shrink();
+  /// The organization as a flat badge. The arrows show only when the person can
+  /// switch to another one.
+  Widget _organizationBadge(BuildContext context, String name, {bool switchable = false}) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      height: kWahaFilterControlHeight,
-      padding: kWahaFilterControlPadding,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 10, 9),
       decoration: BoxDecoration(
-        border: Border.all(color: scheme.outline),
-        borderRadius: kWahaFilterControlRadius,
-        color: Color.alphaBlend(scheme.primary.withValues(alpha: 0.05), scheme.surface),
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(Icons.business_outlined, size: 16, color: scheme.outline),
+          Icon(Icons.business_outlined, size: 16, color: AppColors.gold),
           const SizedBox(width: 8),
           Expanded(
             child: Text(name,
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: kWahaFilterControlFontSize)),
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface)),
           ),
+          if (switchable)
+            Icon(Icons.unfold_more, size: 16, color: scheme.onSurfaceVariant),
         ],
       ),
     );
@@ -134,6 +139,57 @@ class _AdminSidebarState extends State<AdminSidebar> {
       // The initial letter stays; nothing else depends on it.
     }
   }
+
+  /// The badge's name for those who cannot switch organization; others keep
+  /// the app name, as the server only tells store managers.
+  Future<void> _loadOrganizationName() async {
+    if (!mounted) return;
+    final auth = context.read<AuthState>();
+    final token = auth.token;
+    if (token == null ||
+        auth.isSuperAdmin ||
+        auth.organizationNameLoaded ||
+        !auth.hasPermission('MANAGE_STORES')) {
+      return;
+    }
+    try {
+      final info = await ApiClient().getOrganizationInfo(token);
+      if (mounted && auth.token == token) auth.setOrganizationName(info['name']?.toString());
+    } catch (_) {
+      // The app name stays.
+    }
+  }
+
+  /// The menu route whose group was last opened by itself.
+  String? _openedFor;
+
+  /// Opens the current page's group once per page, and keeps to a single open
+  /// group when the person prefers that.
+  void _syncGroups(List<NavSection> sections, bool onlyOne) {
+    final holder = sections
+        .where((s) => s.pages.length > 1 && s.pages.any((p) => p.route == widget.currentRoute))
+        .map((s) => s.title)
+        .firstOrNull;
+    if (_openedFor != widget.currentRoute) {
+      _openedFor = widget.currentRoute;
+      if (holder != null) {
+        if (onlyOne) _openGroups.clear();
+        _openGroups.add(holder);
+      }
+    }
+    if (onlyOne && _openGroups.length > 1) {
+      final keep = _openGroups.contains(holder) ? holder! : _openGroups.last;
+      _openGroups
+        ..clear()
+        ..add(keep);
+    }
+  }
+
+  void _toggleGroup(String title, bool onlyOne) => setState(() {
+        if (_openGroups.remove(title)) return;
+        if (onlyOne) _openGroups.clear();
+        _openGroups.add(title);
+      });
 
   void _onCollapsedChanged() {
     if (mounted) {
@@ -163,9 +219,10 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final auth = context.read<AuthState>();
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l;
     try {
       await auth.refreshSession();
-      messenger.showSnackBar(const SnackBar(content: Text('Session refreshed.')));
+      messenger.showSnackBar(SnackBar(content: Text(l.sessionRefreshed)));
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
         auth.logout();
@@ -174,7 +231,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
         showErrorDialog(context, e.message);
       }
     } catch (e) {
-      if (context.mounted) showErrorDialog(context, 'Could not refresh the session: $e');
+      if (context.mounted) showErrorDialog(context, l.sessionRefreshFailed('$e'));
     }
   }
 
@@ -205,6 +262,16 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final currentRoute = widget.currentRoute;
     final scheme = Theme.of(context).colorScheme;
     final canSwitch = auth.isSuperAdmin && auth.organizations.isNotEmpty;
+    final orgName = auth.organizationName ?? auth.appName;
+    final prefs = this.context.watch<MenuPrefs>();
+    final username = auth.username;
+    if (username != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) this.context.read<MenuPrefs>().ensureLoaded(username);
+      });
+    }
+    final sections = buildNav(auth, this.context.l);
+    _syncGroups(sections, prefs.oneGroupOpen);
     final collapsedWanted = !widget.inDrawer && sidebarCollapsed.value;
     return Material(
       color: scheme.surface,
@@ -237,7 +304,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                   Theme(
                     data: app,
                     child: PopupMenuButton<int>(
-                      tooltip: auth.actingOrganization?.name ?? 'Pick organization',
+                      tooltip: auth.actingOrganization?.name ?? context.l.pickOrganization,
                       icon: Icon(Icons.business, color: scheme.onSurface),
                       onSelected: (id) => _pickOrganization(auth, id),
                       itemBuilder: (_) => [
@@ -252,7 +319,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                   )
                 else
                   Tooltip(
-                    message: auth.appName,
+                    message: orgName,
                     child: SizedBox(
                       height: 40,
                       child: Icon(Icons.business_outlined, color: scheme.onSurfaceVariant),
@@ -288,20 +355,31 @@ class _AdminSidebarState extends State<AdminSidebar> {
                   child: canSwitch
                       ? Theme(
                           data: app,
-                          child: WahaFilterDropdown<int?>(
-                            value: auth.actingOrganization?.id,
-                            hint: 'Pick organization',
-                            expand: true,
-                            boxScheme: scheme,
-                            fillColor: Color.alphaBlend(Colors.white10, scheme.surface),
-                            items: [
+                          child: PopupMenuButton<int>(
+                            tooltip: context.l.pickOrganization,
+                            position: PopupMenuPosition.under,
+                            borderRadius: BorderRadius.circular(10),
+                            onSelected: (id) => _pickOrganization(auth, id),
+                            itemBuilder: (_) => [
                               for (final o in auth.organizations)
-                                DropdownMenuItem<int?>(value: o.id, child: Text(o.name)),
+                                CheckedPopupMenuItem<int>(
+                                  value: o.id,
+                                  checked: o.id == auth.actingOrganization?.id,
+                                  child: Text(o.name),
+                                ),
                             ],
-                            onChanged: (id) => _pickOrganization(auth, id),
+                            // Drawn in the sidebar's colours, not the menu's.
+                            child: Theme(
+                              data: Theme.of(context),
+                              child: _organizationBadge(context,
+                                  auth.actingOrganization?.name ?? context.l.pickOrganization,
+                                  switchable: true),
+                            ),
                           ),
                         )
-                      : _organizationLabel(context, auth.appName),
+                      : orgName.isEmpty
+                          ? const SizedBox.shrink()
+                          : _organizationBadge(context, orgName),
                 ),
               ],
               Expanded(
@@ -311,8 +389,12 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     controller: _navController,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     children: [
-                      for (final s in buildNav(auth))
-                        _NavGroup(s.title, s.icon, current: currentRoute, children: [
+                      for (final s in sections)
+                        _NavGroup(s.title, s.icon,
+                            current: currentRoute,
+                            open: _openGroups.contains(s.title),
+                            onToggle: () => _toggleGroup(s.title, prefs.oneGroupOpen),
+                            children: [
                           for (final p in s.pages)
                             _NavItem(
                               icon: p.icon,
@@ -355,17 +437,21 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final side = Theme.of(context);
     final app = Theme.of(this.context);
     final menu = PopupMenuButton<String>(
-      tooltip: compact ? '$username · ${roleDisplayName(roleName)}' : '',
+      tooltip: compact ? '$username · ${roleDisplayName(context.l, roleName)}' : '',
       // Opens above the card (beside it when collapsed) so the pointer never
       // lands on an item, Sign out in particular.
       position: PopupMenuPosition.over,
-      offset: Offset(compact ? _kCollapsedWidth : 8, -250),
+      offset: Offset(
+          (compact ? _kCollapsedWidth : 8) * (Directionality.of(context) == TextDirection.rtl ? -1 : 1),
+          -300),
       onSelected: (v) {
         switch (v) {
           case 'profile':
             if (currentRoute != Routes.profile) {
               Navigator.of(context).pushNamed(Routes.profile);
             }
+          case 'preferences':
+            showPreferencesDialog(this.context);
           case 'about':
             showAboutInfoDialog(this.context);
           case 'refresh':
@@ -376,27 +462,34 @@ class _AdminSidebarState extends State<AdminSidebar> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
             value: 'profile',
             child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.person_outline, size: 20),
-                title: Text('Profile'))),
-        const PopupMenuItem(
+                leading: const Icon(Icons.person_outline, size: 20),
+                title: Text(context.l.navProfile))),
+        PopupMenuItem(
+            value: 'preferences',
+            child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune, size: 20),
+                title: Text(context.l.preferences))),
+        PopupMenuItem(
             value: 'about',
             child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.info_outline, size: 20),
-                title: Text('About'))),
-        const PopupMenuItem(
+                leading: const Icon(Icons.info_outline, size: 20),
+                title: Text(context.l.about))),
+        PopupMenuItem(
             value: 'refresh',
             child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.sync, size: 20),
-                title: Text('Refresh permissions'))),
+                leading: const Icon(Icons.sync, size: 20),
+                title: Text(context.l.refreshPermissions))),
         const PopupMenuDivider(),
         PopupMenuItem(
             value: 'signout',
@@ -404,7 +497,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.logout_outlined, size: 20, color: app.colorScheme.error),
-                title: Text('Sign out', style: TextStyle(color: app.colorScheme.error)))),
+                title: Text(context.l.signOut, style: TextStyle(color: app.colorScheme.error)))),
       ],
       child: Theme(
         data: side,
@@ -425,7 +518,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                        Text(roleDisplayName(roleName),
+                        Text(roleDisplayName(context.l, roleName),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
@@ -443,47 +536,33 @@ class _AdminSidebarState extends State<AdminSidebar> {
   }
 }
 
-/// Groups the user has opened, kept app-wide for the same reason as the nav
+/// Groups that are open, kept app-wide for the same reason as the nav
 /// scroll offset: every screen mounts its own sidebar.
 final Set<String> _openGroups = {};
 
-/// Collapsible sidebar section. The one holding the current page opens itself
-/// when the sidebar mounts; after that only the user opens or closes it.
-class _NavGroup extends StatefulWidget {
+/// Collapsible sidebar section; the sidebar decides which ones are open.
+class _NavGroup extends StatelessWidget {
   final String title;
   final IconData icon;
   final String current;
+  final bool open;
+  final VoidCallback onToggle;
   final List<Widget> children;
-  const _NavGroup(this.title, this.icon, {required this.current, required this.children});
+  const _NavGroup(this.title, this.icon,
+      {required this.current,
+      required this.open,
+      required this.onToggle,
+      required this.children});
 
-  @override
-  State<_NavGroup> createState() => _NavGroupState();
-}
-
-class _NavGroupState extends State<_NavGroup> {
-  bool get _holdsCurrent =>
-      widget.children.any((c) => c is _NavItem && c.route == widget.current);
-
-  @override
-  void initState() {
-    super.initState();
-    if (_holdsCurrent) _openGroups.add(widget.title);
-  }
-
-  @override
-  void didUpdateWidget(_NavGroup old) {
-    super.didUpdateWidget(old);
-    // The screen can name its menu entry after the first frame.
-    if (old.current != widget.current && _holdsCurrent) _openGroups.add(widget.title);
-  }
+  bool get _holdsCurrent => children.any((c) => c is _NavItem && c.route == current);
 
   @override
   Widget build(BuildContext context) {
     // A group whose items are all hidden by permissions is not shown at all.
-    if (widget.children.isEmpty) return const SizedBox.shrink();
+    if (children.isEmpty) return const SizedBox.shrink();
     // A group left with a single item is just a link: no extra nesting.
-    if (widget.children.length == 1 && widget.children.first is _NavItem) {
-      final only = widget.children.first as _NavItem;
+    if (children.length == 1 && children.first is _NavItem) {
+      final only = children.first as _NavItem;
       return _NavItem(
         icon: only.icon,
         label: only.label,
@@ -493,13 +572,12 @@ class _NavGroupState extends State<_NavGroup> {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    final open = _openGroups.contains(widget.title);
     final active = _holdsCurrent;
     final color = active ? scheme.primary : scheme.onSurface;
     if (_SidebarMode.of(context)) {
       // Icon only; the items open in a floating menu beside the sidebar, drawn
       // in the app's colours rather than the sidebar's.
-      final items = widget.children.whereType<_NavItem>().toList();
+      final items = children.whereType<_NavItem>().toList();
       final app = Theme.of(Navigator.of(context).context);
       return Material(
         color: active ? scheme.primaryContainer : Colors.transparent,
@@ -507,11 +585,12 @@ class _NavGroupState extends State<_NavGroup> {
         child: Theme(
           data: app,
           child: PopupMenuButton<String>(
-            tooltip: widget.title,
+            tooltip: title,
             position: PopupMenuPosition.over,
-            offset: const Offset(_kCollapsedWidth, 0),
+            offset: Offset(
+                Directionality.of(context) == TextDirection.rtl ? -_kCollapsedWidth : _kCollapsedWidth, 0),
             onSelected: (route) {
-              if (route != widget.current) {
+              if (route != current) {
                 Navigator.of(context).pushReplacementNamed(route);
               }
             },
@@ -522,7 +601,7 @@ class _NavGroupState extends State<_NavGroup> {
                   child: Row(children: [
                     Icon(i.icon,
                         size: 18,
-                        color: i.route == widget.current
+                        color: i.route == current
                             ? app.colorScheme.primary
                             : app.colorScheme.onSurfaceVariant),
                     const SizedBox(width: 12),
@@ -530,14 +609,14 @@ class _NavGroupState extends State<_NavGroup> {
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight:
-                                i.route == widget.current ? FontWeight.w600 : FontWeight.normal)),
+                                i.route == current ? FontWeight.w600 : FontWeight.normal)),
                   ]),
                 ),
             ],
             child: SizedBox(
               height: 48,
               width: double.infinity,
-              child: Icon(widget.icon,
+              child: Icon(icon,
                   size: 22, color: active ? scheme.primary : scheme.onSurfaceVariant),
             ),
           ),
@@ -555,21 +634,16 @@ class _NavGroupState extends State<_NavGroup> {
           borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => setState(() {
-              if (open) {
-                _openGroups.remove(widget.title);
-              } else {
-                _openGroups.add(widget.title);
-              }
-            }),
-            child: Padding(
+            onTap: onToggle,
+            child: Container(
+              decoration: _selectedEdge(active && !open),
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
               child: Row(
                 children: [
-                  Icon(widget.icon, size: 20, color: color),
+                  Icon(icon, size: 20, color: color),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(widget.title,
+                    child: Text(title,
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
@@ -586,11 +660,17 @@ class _NavGroupState extends State<_NavGroup> {
           ),
         ),
         ),
-        if (open) ...widget.children,
+        if (open) ...children,
       ],
     );
   }
 }
+
+/// The gold line on the leading side of the selected entry.
+BoxDecoration? _selectedEdge(bool selected) => selected
+    ? const BoxDecoration(
+        border: BorderDirectional(start: BorderSide(color: AppColors.gold, width: 3)))
+    : null;
 
 class _NavItem extends StatelessWidget {
   final IconData icon;
@@ -642,8 +722,10 @@ class _NavItem extends StatelessWidget {
         color: selected ? scheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: EdgeInsets.only(left: indent ? 18 : 8, right: 8),
+        child: Container(
+          decoration: _selectedEdge(selected),
+          child: ListTile(
+          contentPadding: EdgeInsetsDirectional.only(start: indent ? 18 : 8, end: 8),
           leading: Icon(icon,
               color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant, size: 20),
           minLeadingWidth: 20,
@@ -662,6 +744,7 @@ class _NavItem extends StatelessWidget {
           onTap: () {
             if (!selected) Navigator.of(context).pushReplacementNamed(route);
           },
+        ),
         ),
       ),
     );

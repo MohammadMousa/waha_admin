@@ -1,4 +1,15 @@
 import 'package:flutter/material.dart';
+import '../utils/number_format.dart';
+import '../l10n/l10n_ext.dart';
+
+/// The count under a table, worded the same everywhere.
+String showingText(BuildContext context, int page, int pageSize, int total) {
+  if (total == 0) return context.l.noEntries;
+  if (total == 1) return context.l.showingOne;
+  final from = page * pageSize + 1;
+  final to = ((page + 1) * pageSize).clamp(0, total);
+  return context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(total));
+}
 
 /// Numbered pager used by the inventory report tables (Visits, Transfers,
 /// Returns, Stock) — same look as the ad-hoc pagination bars in
@@ -79,7 +90,7 @@ class _Btn extends StatelessWidget {
   }
 }
 
-/// "Rows per page" dropdown shown beside the pager in report footers.
+/// context.l.rowsPerPage dropdown shown beside the pager in report footers.
 class WahaPageSizeSelector extends StatelessWidget {
   final int value;
   final List<int> options;
@@ -93,7 +104,7 @@ class WahaPageSizeSelector extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Rows per page', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+        Text(context.l.rowsPerPage, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
         const SizedBox(width: 8),
         DropdownButton<int>(
           value: value,

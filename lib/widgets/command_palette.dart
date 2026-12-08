@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../state/auth_state.dart';
 import '../utils/page_search.dart';
 import 'nav_model.dart';
@@ -14,7 +15,7 @@ Future<void> showCommandPalette(BuildContext context) async {
   _paletteOpen = true;
   final navigator = Navigator.of(context);
   final entries = [
-    for (final s in buildNav(context.read<AuthState>()))
+    for (final s in buildNav(context.read<AuthState>(), context.l))
       for (final p in s.pages) (page: p, section: s.title),
   ];
   try {
@@ -70,8 +71,8 @@ class _PaletteState extends State<_Palette> {
               padding: const EdgeInsets.all(12),
               child: TextField(
                 autofocus: true,
-                decoration: const InputDecoration(
-                    hintText: 'Go to a page…', prefixIcon: Icon(Icons.search)),
+                decoration: InputDecoration(
+                    hintText: context.l.goToPage, prefixIcon: const Icon(Icons.search)),
                 onChanged: (v) => setState(() {
                   _query = v;
                   _active = 0;

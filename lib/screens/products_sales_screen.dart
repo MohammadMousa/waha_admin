@@ -7,8 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
-import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -25,7 +28,7 @@ class ProductsSalesScreen extends StatefulWidget {
   State<ProductsSalesScreen> createState() => _ProductsSalesScreenState();
 }
 
-class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
+class _ProductsSalesScreenState extends State<ProductsSalesScreen> with FollowsBranch {
   // Filters
   int? _storeId;
   int? _categoryId;
@@ -36,13 +39,7 @@ class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
   bool _sortAsc      = true;
 
   // Lookups
-  List<Map<String, dynamic>> _stores     = [];
   List<Map<String, dynamic>> _categories = [];
-  // `getReportStores` (used for `_stores`, above) returns only `{id, name}`
-  // — no display name — so branch labels are resolved through this map,
-  // built from `getAdminStores` (the same endpoint the Stores admin screen
-  // uses), keyed by store id.
-  Map<int, Store> _storesById = {};
 
   // Data
   Map<String, dynamic>? _summary;
@@ -57,8 +54,17 @@ class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
   String? _error;
 
   static final _dateFmt = DateFormat('yyyy-MM-dd');
-  static final _dispFmt = DateFormat('MMM d, yyyy');
+  static final _dispFmt = DateFormat('yyyy-MM-dd');
   static final _numFmt  = NumberFormat('#,##0.00');
+
+  @override
+  void applyBranch(int? id) => _storeId = id;
+
+  @override
+  void reloadForBranch() {
+    setState(() => _page = 0);
+    _load();
+  }
 
   @override
   void initState() {
@@ -77,15 +83,11 @@ class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
     final api = ApiClient();
     try {
       final results = await Future.wait([
-        api.getReportStores(token),
         api.getReportCategories(token),
-        api.getStoresForPicker(token),
       ]);
       if (!mounted) return;
       setState(() {
-        _stores     = (results[0] as List).cast<Map<String, dynamic>>();
-        _categories = (results[1] as List).cast<Map<String, dynamic>>();
-        _storesById = {for (final s in (results[2] as List<Store>)) s.id: s};
+        _categories = (results[0] as List).cast<Map<String, dynamic>>();
       });
       await _load();
     } on ApiException catch (e) {
@@ -128,12 +130,6 @@ class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
     Navigator.of(context).pushReplacementNamed(Routes.login);
   }
 
-  String _branchLabel(Map<String, dynamic> s) {
-    final id = (s['id'] as num?)?.toInt();
-    final displayName = _storesById[id]?.displayName;
-    return displayName?['en'] ?? displayName?['ar'] ?? s['name']?.toString() ?? '';
-  }
-
   String _parseBranchName(Map<String, dynamic> row) {
     final raw = row['branch_display_name'];
     if (raw != null) {
@@ -141,7 +137,7 @@ class _ProductsSalesScreenState extends State<ProductsSalesScreen> {
         final m = (raw is Map)
             ? Map<String, dynamic>.from(raw)
             : Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
-        final name = (m['en'] ?? m['ar'] ?? '').toString().trim();
+        final name = parseLocalizedName(m, fallback: '');
         if (name.isNotEmpty) return name;
       } catch (_) {}
     }
@@ -297,7 +293,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                           children: [
                             Text(_error!, style: TextStyle(color: scheme.error)),
                             const SizedBox(height: 16),
-                            FilledButton(onPressed: _load, child: const Text('Retry')),
+                            FilledButton(onPressed: _load, child: Text(context.l.retry)),
                           ],
                         ),
                       )
@@ -330,7 +326,7 @@ _buildSummaryPanel(scheme),
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle('Products Sales'),
+            PageTitle(context.l.navProductsSales),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -344,28 +340,23 @@ _buildSummaryPanel(scheme),
                   ? const SizedBox(width: 14, height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Export CSV'),
+              label: Text(context.l.exportCsv),
               onPressed: _exporting ? null : _exportCsv,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton.icon(
+            OutlinedButton.icon(
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-              label: const Text('Export PDF'),
+              label: Text(context.l.exportPdf),
               onPressed: _exporting ? null : _exportPdf,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               ),
             ),
-            const SizedBox(width: 8),
             ],
-            IconButton(
-              icon: const Icon(Icons.refresh_outlined),
-              tooltip: 'Refresh',
-              onPressed: _load,
-            ),
+            PageRefresh(onPressed: _load),
           ],
         ),
       );
@@ -377,24 +368,12 @@ _buildSummaryPanel(scheme),
       padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
       child: adaptiveRow(context,
         children: [
-          WahaFilterDropdown<int?>(
-            hint: 'Select Branch',
-            value: _storeId,
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Select Branch')),
-              ..._stores.map((s) => DropdownMenuItem(
-                    value: (s['id'] as num).toInt(),
-                    child: Text(_branchLabel(s)),
-                  )),
-            ],
-            onChanged: (v) { setState(() { _storeId = v; _page = 0; }); _load(); },
-          ),
           const SizedBox(width: 10),
           WahaFilterDropdown<int?>(
-            hint: 'Select Category',
+            hint: context.l.selectCategory,
             value: _categoryId,
             items: [
-              const DropdownMenuItem(value: null, child: Text('Select Category')),
+              DropdownMenuItem(value: null, child: Text(context.l.selectCategory)),
               ..._categories.map((c) => DropdownMenuItem(
                     value: (c['id'] as num).toInt(),
                     child: Text(_displayName(c['name_en'])),
@@ -419,7 +398,7 @@ _buildSummaryPanel(scheme),
                   const SizedBox(width: 8),
                   Text(
                     _dateRange == null
-                        ? 'Select date range'
+                        ? context.l.selectDateRange
                         : '${_dispFmt.format(_dateRange!.start)}  –  ${_dispFmt.format(_dateRange!.end)}',
                     style: const TextStyle(fontSize: 13),
                   ),
@@ -439,10 +418,10 @@ _buildSummaryPanel(scheme),
     if (MediaQuery.sizeOf(context).width < kNarrowWidth) {
       // Phones: the four totals in a 2 x 2 grid.
       final tiles = [
-        (Icons.inventory_2_outlined, '${s['total_products'] ?? 0}', 'Number of products'),
-        (Icons.storefront_outlined, '${s['total_branches'] ?? 0}', 'Number of branches'),
-        (Icons.shopping_cart_outlined, fmtCount(s['total_qty_sold']), 'Total Qty sold'),
-        (Icons.attach_money_outlined, _fmtNum(s['total_sales']), 'Total Sales'),
+        (Icons.inventory_2_outlined, '${s['total_products'] ?? 0}', context.l.numberOfProducts),
+        (Icons.storefront_outlined, '${s['total_branches'] ?? 0}', context.l.numberOfBranches),
+        (Icons.shopping_cart_outlined, fmtCount(s['total_qty_sold']), context.l.totalQtySold),
+        (Icons.attach_money_outlined, _fmtNum(s['total_sales']), context.l.totalSales),
       ];
       return Container(
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -476,12 +455,12 @@ _buildSummaryPanel(scheme),
       ),
       child: Row(
         children: [
-          Text('Total', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: scheme.outline)),
+          Text(context.l.total, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: scheme.outline)),
           const SizedBox(width: 24),
-          _SummaryTile(Icons.inventory_2_outlined,  '${s['total_products'] ?? 0}',  'Number of products'),
-          _SummaryTile(Icons.storefront_outlined,   '${s['total_branches'] ?? 0}',  'Number of branches'),
-          _SummaryTile(Icons.shopping_cart_outlined, fmtCount(s['total_qty_sold']), 'Total Qty sold'),
-          _SummaryTile(Icons.attach_money_outlined,  _fmtNum(s['total_sales']),     'Total Sales'),
+          _SummaryTile(Icons.inventory_2_outlined,  '${s['total_products'] ?? 0}',  context.l.numberOfProducts),
+          _SummaryTile(Icons.storefront_outlined,   '${s['total_branches'] ?? 0}',  context.l.numberOfBranches),
+          _SummaryTile(Icons.shopping_cart_outlined, fmtCount(s['total_qty_sold']), context.l.totalQtySold),
+          _SummaryTile(Icons.attach_money_outlined,  _fmtNum(s['total_sales']),     context.l.totalSales),
         ],
       ),
     );
@@ -494,6 +473,7 @@ _buildSummaryPanel(scheme),
     final to   = ((_page + 1) * _pageSize).clamp(0, _totalCount);
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 16, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -506,11 +486,11 @@ _buildSummaryPanel(scheme),
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: LayoutBuilder(
-              builder: (_, box) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              builder: (_, box) => HScroll(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: box.maxWidth),
                   child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
                       columnSpacing: 20,
                       horizontalMargin: 20,
@@ -524,7 +504,7 @@ _buildSummaryPanel(scheme),
                         DataCell(Text('${row['sku'] ?? '—'}')),
                         DataCell(Text('${row['barcode'] ?? ''}')),
                         DataCell(SizedBox(width: 140, child: Text(_displayName(row['category_name']), overflow: TextOverflow.ellipsis))),
-                        DataCell(SizedBox(width: 160, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis))),
+                        DataCell(Tooltip(message: _parseBranchName(row), child: SizedBox(width: 210, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis)))),
                         DataCell(Text(fmtCount(row['qty_sold']), textAlign: TextAlign.right)),
                         DataCell(Text(_fmtNum(row['unit_price']), textAlign: TextAlign.right)),
                         DataCell(Text(_fmtNum(row['total']),      textAlign: TextAlign.right)),
@@ -542,8 +522,8 @@ _buildSummaryPanel(scheme),
               children: [
                 Text(
                   _totalCount == 0
-                      ? 'No entries'
-                      : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_totalCount)} entries',
+                      ? context.l.noEntries
+                      : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),
@@ -568,7 +548,8 @@ _buildSummaryPanel(scheme),
   }
 
   List<DataColumn> _buildColumns(ColorScheme scheme) {
-    final cols = ['#ID', 'Product', 'SKU', 'Barcode', 'Category', 'Branch', 'Qty Sold', 'Unit Price', 'Total'];
+    final l = context.l;
+    final cols = ['#ID', l.product, 'SKU', l.barcode, l.category, l.branch, l.qtySold, l.unitPriceShort, l.total];
     return List.generate(cols.length, (i) {
       final isActive = _sortColIndex == i;
       return DataColumn(
@@ -576,7 +557,7 @@ _buildSummaryPanel(scheme),
         label: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(cols[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(cols[i].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(width: 3),
             Icon(
               isActive ? (_sortAsc ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more,
@@ -598,7 +579,7 @@ _buildSummaryPanel(scheme),
     if (s.startsWith('{') || s.startsWith('[')) {
       try {
         final m = jsonDecode(s) as Map<String, dynamic>;
-        return (m['en'] ?? m['ar'] ?? m.values.first ?? '—').toString();
+        return parseLocalizedName(m);
       } catch (_) {}
     }
     return s.isEmpty ? '—' : s;
@@ -665,7 +646,7 @@ class _PageSizeSelector extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Rows per page', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+        Text(context.l.rowsPerPage, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
         const SizedBox(width: 8),
         DropdownButton<int>(
           value: value,

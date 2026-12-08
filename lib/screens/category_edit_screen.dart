@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/category.dart';
 import '../router/routes.dart';
@@ -66,7 +67,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     final ar = _nameArCtrl.text.trim();
     final en = _nameEnCtrl.text.trim();
     if (_isNew && ar.isEmpty && en.isEmpty) {
-      showErrorDialog(context, 'Enter a name in Arabic or English.');
+      showErrorDialog(context, context.l.nameInOneLanguage);
       return;
     }
     setState(() { _saving = true; _error = null; });
@@ -118,7 +119,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                       const SizedBox(width: 8),
-                      Text(_isNew ? 'New Category' : 'Edit Category',
+                      Text(_isNew ? context.l.newCategory : context.l.editCategory,
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700)),
                       const Spacer(),
@@ -128,7 +129,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                             ? const SizedBox(width: 18, height: 18,
                                 child: CircularProgressIndicator(strokeWidth: 2,
                                     color: Colors.white))
-                            : const Text('Save'),
+                            : Text(context.l.save),
                       ),
                     ],
                   ),
@@ -174,21 +175,21 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                               ),
                             ),
                             const SizedBox(height: 28),
-                            Text('Name', style: Theme.of(context).textTheme.titleSmall),
+                            Text(context.l.name, style: Theme.of(context).textTheme.titleSmall),
                             const SizedBox(height: 8),
                             TextField(
                               controller: _nameArCtrl,
                               inputFormatters: [LengthLimitingTextInputFormatter(100)],
                               textDirection: TextDirection.rtl,
-                              decoration: const InputDecoration(
-                                  labelText: 'Arabic'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.arabic),
                             ),
                             const SizedBox(height: 10),
                             TextField(
                               controller: _nameEnCtrl,
                               inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                              decoration: const InputDecoration(
-                                  labelText: 'English'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.english),
                             ),
 
                             const SizedBox(height: 40),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -191,7 +192,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     if (_isCreate) {
       if (barcode == _primaryBarcodeCtrl.text.trim() ||
           _alternateBarcodes.any((b) => b['barcode'] == barcode)) {
-        setState(() => _barcodeError = 'Already added.');
+        setState(() => _barcodeError = context.l.alreadyAdded);
         return;
       }
       setState(() {
@@ -215,7 +216,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       if (!mounted) return;
       setState(() {
         _barcodeError = e.statusCode == 409
-            ? 'This barcode is already registered to another product.'
+            ? context.l.barcodeTaken
             : e.message;
         _barcodeBusy = false;
       });
@@ -255,11 +256,11 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       final primary = _primaryBarcodeCtrl.text.trim();
       if (_isCreate) {
         if (primary.isEmpty) {
-          setState(() { _error = 'Primary barcode is required.'; _saving = false; });
+          setState(() { _error = context.l.primaryBarcodeRequired; _saving = false; });
           return;
         }
         if (_alternateBarcodes.any((b) => b['barcode'] == primary)) {
-          setState(() { _error = 'Primary barcode is also listed as an additional barcode.'; _saving = false; });
+          setState(() { _error = context.l.primaryBarcodeDuplicate; _saving = false; });
           return;
         }
       }
@@ -343,7 +344,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        _isCreate ? 'New Product' : 'Edit Product',
+                        _isCreate ? context.l.newProduct : context.l.editProduct,
                         style: Theme.of(context)
                             .textTheme
                             .titleLarge
@@ -359,7 +360,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                   height: 18,
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2, color: Colors.white))
-                              : Text(_isCreate ? 'Create' : 'Save'),
+                              : Text(_isCreate ? context.l.create : context.l.save),
                         ),
                     ],
                   ),
@@ -445,13 +446,13 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                           color: scheme.outlineVariant),
                                     ),
                                     child: SwitchListTile(
-                                      title: const Text('Enabled',
+                                      title: Text(context.l.enabled,
                                           style: TextStyle(
                                               fontWeight: FontWeight.w600)),
                                       subtitle: Text(
                                           _active
-                                              ? 'Product is visible in the kiosk'
-                                              : 'Product is hidden from the kiosk',
+                                              ? context.l.shownInKiosk
+                                              : context.l.hiddenInKiosk,
                                           style: TextStyle(
                                               fontSize: 12,
                                               color: scheme.outline)),
@@ -468,7 +469,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text('Gallery',
+                                        Text(context.l.gallery,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleSmall),
@@ -477,7 +478,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                           icon: const Icon(
                                               Icons.add_photo_alternate_outlined,
                                               size: 18),
-                                          label: const Text('Add'),
+                                          label: Text(context.l.add),
                                         ),
                                       ],
                                     ),
@@ -486,7 +487,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                         padding:
                                             const EdgeInsets.only(bottom: 12),
                                         child: Text(
-                                            'No gallery images yet',
+                                            context.l.noGalleryImages,
                                             style: TextStyle(
                                                 color: scheme.outline,
                                                 fontSize: 13)),
@@ -536,7 +537,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                   ],
 
                                   // Category
-                                  Text('Category',
+                                  Text(context.l.category,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
@@ -545,11 +546,11 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                     value: _categoryId,
                                     decoration: const InputDecoration(
                                         isDense: true),
-                                    hint: const Text('No category'),
+                                    hint: Text(context.l.noCategory),
                                     items: [
-                                      const DropdownMenuItem(
+                                      DropdownMenuItem(
                                           value: null,
-                                          child: Text('No category')),
+                                          child: Text(context.l.noCategory)),
                                       ..._categories.map((c) =>
                                           DropdownMenuItem(
                                             value: (c['id'] as num).toInt(),
@@ -562,7 +563,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                   const SizedBox(height: 20),
 
                                   // Price
-                                  Text('Price',
+                                  Text(context.l.price,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
@@ -572,15 +573,15 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                             decimal: true),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Price ($riyalSign)',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.priceWithSign(riyalSign),
                                       isDense: true,
                                     ),
                                   ),
                                   const SizedBox(height: 20),
 
                                   // Name
-                                  Text('Name',
+                                  Text(context.l.name,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
@@ -588,19 +589,19 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                   TextField(
                                     controller: _nameArCtrl,
                                     textDirection: TextDirection.rtl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Arabic',),
+                                    decoration: InputDecoration(
+                                        labelText: context.l.arabic,),
                                   ),
                                   const SizedBox(height: 10),
                                   TextField(
                                     controller: _nameEnCtrl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'English',),
+                                    decoration: InputDecoration(
+                                        labelText: context.l.english,),
                                   ),
                                   const SizedBox(height: 20),
 
                                   // Description
-                                  Text('Description',
+                                  Text(context.l.description,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
@@ -609,22 +610,22 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                     controller: _descArCtrl,
                                     textDirection: TextDirection.rtl,
                                     maxLines: 3,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Arabic',
+                                    decoration: InputDecoration(
+                                        labelText: context.l.arabic,
                                         alignLabelWithHint: true),
                                   ),
                                   const SizedBox(height: 10),
                                   TextField(
                                     controller: _descEnCtrl,
                                     maxLines: 3,
-                                    decoration: const InputDecoration(
-                                        labelText: 'English',
+                                    decoration: InputDecoration(
+                                        labelText: context.l.english,
                                         alignLabelWithHint: true),
                                   ),
                                   const SizedBox(height: 20),
 
                                   // Tags
-                                  Text('Tags',
+                                  Text(context.l.tags,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
@@ -634,15 +635,15 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                       child: TextField(
                                         controller: _tagInputCtrl,
                                         onSubmitted: (_) => _addTag(),
-                                        decoration: const InputDecoration(
-                                            labelText: 'Add tag',
+                                        decoration: InputDecoration(
+                                            labelText: context.l.addTag,
                                             isDense: true),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     FilledButton.tonal(
                                         onPressed: _addTag,
-                                        child: const Text('Add')),
+                                        child: Text(context.l.add)),
                                   ]),
                                   if (_tags.isNotEmpty)
                                     Padding(
@@ -668,21 +669,21 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                     ),
 
                                   const SizedBox(height: 20),
-                                  Text('Barcodes',
+                                  Text(context.l.barcodes,
                                       style:
                                           Theme.of(context).textTheme.titleSmall),
                                   const SizedBox(height: 8),
                                   if (_isCreate) ...[
                                     TextField(
                                       controller: _primaryBarcodeCtrl,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Primary Barcode *',
+                                      decoration: InputDecoration(
+                                          labelText: context.l.primaryBarcodeStar,
                                           isDense: true),
                                     ),
                                     const SizedBox(height: 16),
                                   ],
                                   if (!_isCreate) ...[
-                                    Text('Primary Barcode',
+                                    Text(context.l.primaryBarcode,
                                         style: TextStyle(
                                             fontSize: 12, color: scheme.outline)),
                                     const SizedBox(height: 4),
@@ -694,7 +695,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                     ),
                                     const SizedBox(height: 16),
                                   ],
-                                  Text('Additional Barcodes',
+                                  Text(context.l.additionalBarcodes,
                                       style: TextStyle(
                                           fontSize: 12, color: scheme.outline)),
                                   const SizedBox(height: 8),
@@ -702,7 +703,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                       Padding(
                                         padding:
                                             const EdgeInsets.only(bottom: 8),
-                                        child: Text('No additional barcodes',
+                                        child: Text(context.l.noAdditionalBarcodes,
                                             style: TextStyle(
                                                 color: scheme.outline,
                                                 fontSize: 13)),
@@ -723,7 +724,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                                       : () => _removeBarcode(
                                                           b['barcode']
                                                               .toString()),
-                                                  child: const Text('Remove'),
+                                                  child: Text(context.l.remove),
                                                 ),
                                               ],
                                             ),
@@ -737,8 +738,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                               controller: _newBarcodeCtrl,
                                               autofocus: true,
                                               onSubmitted: (_) => _addBarcode(),
-                                              decoration: const InputDecoration(
-                                                  labelText: 'Barcode',
+                                              decoration: InputDecoration(
+                                                  labelText: context.l.barcode,
                                                   isDense: true),
                                             ),
                                           ),
@@ -753,7 +754,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                                     child:
                                                         CircularProgressIndicator(
                                                             strokeWidth: 2))
-                                                : const Text('Add'),
+                                                : Text(context.l.add),
                                           ),
                                           const SizedBox(width: 4),
                                           IconButton(
@@ -773,7 +774,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                         onPressed: () =>
                                             setState(() => _addingBarcode = true),
                                         icon: const Icon(Icons.add, size: 18),
-                                        label: const Text('Add Barcode'),
+                                        label: Text(context.l.addBarcode),
                                       ),
 
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'models/account_user.dart';
@@ -58,7 +59,11 @@ import 'screens/organizations_screen.dart';
 import 'screens/stores_screen.dart';
 import 'screens/audit_screen.dart';
 import 'screens/system_config_screen.dart';
+import 'l10n/app_localizations.dart';
 import 'state/auth_state.dart';
+import 'state/branch_state.dart';
+import 'state/locale_state.dart';
+import 'state/menu_prefs.dart';
 import 'state/theme_state.dart';
 import 'theme/brand.dart';
 import 'services/app_info.dart';
@@ -70,11 +75,16 @@ Future<void> main() async {
   await AppInfo.init();
   final themeState = ThemeState();
   await themeState.init();
+  final localeState = LocaleState();
+  await localeState.init();
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthState()),
         ChangeNotifierProvider.value(value: themeState),
+        ChangeNotifierProvider.value(value: localeState),
+        ChangeNotifierProvider(create: (_) => BranchState()),
+        ChangeNotifierProvider(create: (_) => MenuPrefs()),
       ],
       child: const WahaAdminApp(),
     ),
@@ -86,11 +96,20 @@ class WahaAdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final language = context.watch<LocaleState>();
     return MaterialApp(
       title: 'Waha Admin',
+      locale: language.locale,
+      supportedLocales: LocaleState.supported,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, arabic: language.isArabic),
+      darkTheme: buildTheme(Brightness.dark, arabic: language.isArabic),
       themeMode: context.watch<ThemeState>().mode,
       onGenerateRoute: (settings) => _withShell(settings, _route(settings)),
       home: const _Initializer(),
@@ -216,7 +235,7 @@ class WahaAdminApp extends StatelessWidget {
         case Routes.inventoryTransfers:
           return MaterialPageRoute(
               builder: (_) => InventoryOperationsScreen(
-                    title: 'Inventory Transfers',
+                    title: (l) => l.navTransfers,
                     route: Routes.inventoryTransfers,
                     exportFilePrefix: 'inventory_transfers',
                     fetcher: ApiClient().getInventoryTransfers,
@@ -226,7 +245,7 @@ class WahaAdminApp extends StatelessWidget {
         case Routes.inventoryReturns:
           return MaterialPageRoute(
               builder: (_) => InventoryOperationsScreen(
-                    title: 'Inventory Returns',
+                    title: (l) => l.navReturns,
                     route: Routes.inventoryReturns,
                     exportFilePrefix: 'inventory_returns',
                     fetcher: ApiClient().getInventoryReturns,

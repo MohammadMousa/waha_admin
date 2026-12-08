@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/branch_names.dart';
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/brand.dart';
 import '../models/device.dart';
 import '../router/routes.dart';
@@ -79,11 +82,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out device?'),
-        content: Text('Sign out "${d.displayName}"? It will need to log in again on its next action.'),
+        title: Text(context.l.signOutDeviceQ),
+        content: Text(context.l.signOutDeviceBody(d.displayName)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign Out')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.signOutTitle)),
         ],
       ),
     );
@@ -94,7 +97,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
       final n = await ApiClient().signOutDevice(d.id, token: token);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(n > 0 ? 'Device signed out.' : 'Device had no active session.')),
+          SnackBar(content: Text(n > 0 ? context.l.deviceSignedOut : context.l.deviceNoSession)),
         );
       }
     } on ApiException catch (err) {
@@ -110,14 +113,14 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete device?'),
-        content: Text('Delete "${d.displayName}"? This cannot be undone.'),
+        title: Text(context.l.deleteDeviceQ),
+        content: Text(context.l.deleteNamedQ(d.displayName)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -135,6 +138,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchBranches(context);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
@@ -150,11 +154,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Devices'),
+                      PageTitle(context.l.navDevices),
                       const Spacer(),
                       FilledButton.icon(
                         icon: const Icon(Icons.add_to_queue_outlined, size: 18),
-                        label: const Text('New Device'),
+                        label: Text(context.l.newDevice),
                         onPressed: () => Navigator.of(context)
                             .pushNamed(Routes.deviceEdit, arguments: null)
                             .then((_) => _load()),
@@ -169,10 +173,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Text(_error!, style: TextStyle(color: scheme.error)),
                               const SizedBox(height: 16),
-                              FilledButton(onPressed: _load, child: const Text('Retry')),
+                              FilledButton(onPressed: _load, child: Text(context.l.retry)),
                             ]))
                           : _devices == null || _devices!.isEmpty
-                              ? const Center(child: Text('No devices found.'))
+                              ? Center(child: Text(context.l.noDevices))
                               : RefreshIndicator(
                                   onRefresh: _load,
                                   child: CardGrid(
@@ -240,9 +244,9 @@ class _DeviceCard extends StatelessWidget {
                     Text(d.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                     _Badge(d.deviceType, AppColors.primary),
                     if (d.deviceNo != null)
-                      _Badge('Device ${d.deviceNo.toString().padLeft(2, '0')}', Colors.teal),
+                      _Badge(context.l.deviceNumberBadge(d.deviceNo.toString().padLeft(2, '0')), Colors.teal),
                     if (!d.enabled) ...[
-                        _Badge('Disabled', Colors.grey),
+                        _Badge(context.l.disabled, Colors.grey),
                     ],
                     if (d.isLocked) ...[
                         _Badge(
@@ -257,24 +261,24 @@ class _DeviceCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Wrap(spacing: 8, children: [
                     if (d.storeName != null)
-                      Text(d.storeName!, style: TextStyle(fontSize: 12, color: scheme.outline)),
+                      Text(branchName(context, d.storeName), style: TextStyle(fontSize: 12, color: scheme.outline)),
                     if (d.deviceKey != null)
-                      Text('Key: ${d.deviceKey}', style: TextStyle(fontSize: 11, color: scheme.outline)),
+                      Text(context.l.deviceKeyShort(d.deviceKey!), style: TextStyle(fontSize: 11, color: scheme.outline)),
                   ]),
                   if (d.lastPullAt != null || d.lastPushAt != null || d.pendingOrders != null || d.failedOrders != null) ...[
                     const SizedBox(height: 4),
                     Wrap(spacing: 12, children: [
                       if (d.lastPullAt != null)
-                        Text('Last pull: ${_syncFmt.format(d.lastPullAt!.toLocal())}',
+                        Text(context.l.lastPullAt(_syncFmt.format(d.lastPullAt!.toLocal())),
                             style: TextStyle(fontSize: 11, color: scheme.outline)),
                       if (d.lastPushAt != null)
-                        Text('Last push: ${_syncFmt.format(d.lastPushAt!.toLocal())}',
+                        Text(context.l.lastPushAt(_syncFmt.format(d.lastPushAt!.toLocal())),
                             style: TextStyle(fontSize: 11, color: scheme.outline)),
                       if (d.pendingOrders != null)
-                        Text('Pending orders: ${d.pendingOrders}',
+                        Text(context.l.pendingOrdersCount('${d.pendingOrders}'),
                             style: TextStyle(fontSize: 11, color: scheme.outline)),
                       if (d.failedOrders != null)
-                        Text('Failed orders: ${d.failedOrders}',
+                        Text(context.l.failedOrdersCount('${d.failedOrders}'),
                             style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: d.failedOrders! > 0 ? FontWeight.w700 : FontWeight.w400,
@@ -295,13 +299,13 @@ class _DeviceCard extends StatelessWidget {
                 if (v == 'delete') onDelete();
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'toggle', child: Text(d.enabled ? 'Disable' : 'Enable')),
-                const PopupMenuItem(value: 'resetPin', child: Text('Reset PIN')),
-                const PopupMenuItem(value: 'sessions', child: Text('Sessions')),
-                const PopupMenuItem(value: 'signOut', child: Text('Sign Out')),
-                const PopupMenuItem(value: 'delete',
-                    child: Text('Delete', style: TextStyle(color: Colors.red))),
+                PopupMenuItem(value: 'edit', child: Text(context.l.edit)),
+                PopupMenuItem(value: 'toggle', child: Text(d.enabled ? context.l.disable : context.l.enable)),
+                PopupMenuItem(value: 'resetPin', child: Text(context.l.resetPin)),
+                PopupMenuItem(value: 'sessions', child: Text(context.l.sessions)),
+                PopupMenuItem(value: 'signOut', child: Text(context.l.signOutTitle)),
+                PopupMenuItem(value: 'delete',
+                    child: Text(context.l.delete, style: TextStyle(color: Colors.red))),
               ],
             ),
           ],
@@ -382,14 +386,14 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Disconnect session?'),
-        content: const Text('That kiosk will get signed out and need to log in again on its next action.'),
+        title: Text(context.l.disconnectQ),
+        content: Text(context.l.disconnectBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Disconnect'),
+            child: Text(context.l.disconnect),
           ),
         ],
       ),
@@ -413,14 +417,14 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Disconnect selected sessions?'),
-        content: Text('Disconnect ${refs.length} session(s)? Those kiosks will get signed out and need to log in again on their next action.'),
+        title: Text(context.l.disconnectSelectedQ),
+        content: Text(context.l.disconnectCountBody('${refs.length}')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Disconnect'),
+            child: Text(context.l.disconnect),
           ),
         ],
       ),
@@ -433,7 +437,7 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
       final n = await ApiClient().deleteDeviceSessions(widget.device.id, refs, token: token);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Disconnected $n session(s).')),
+          SnackBar(content: Text(context.l.disconnectedCount('$n'))),
         );
       }
       _selected.clear();
@@ -449,11 +453,11 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out all sessions?'),
-        content: Text('Sign out "${widget.device.displayName}" everywhere? It will need to log in again on its next action.'),
+        title: Text(context.l.signOutAllQ),
+        content: Text(context.l.signOutDeviceAll(widget.device.displayName)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign Out All')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.signOutAll)),
         ],
       ),
     );
@@ -465,7 +469,7 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
       final n = await ApiClient().signOutDevice(widget.device.id, token: token);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(n > 0 ? 'Signed out $n session(s).' : 'No active session.')),
+          SnackBar(content: Text(n > 0 ? context.l.signedOutCount('$n') : context.l.noActiveSession)),
         );
       }
       await _load();
@@ -481,19 +485,18 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
     final dialogWidth = (MediaQuery.of(context).size.width * 0.7).clamp(500.0, 820.0);
     final dialogHeight = (MediaQuery.of(context).size.height * 0.6).clamp(260.0, 520.0);
     return AlertDialog(
-      title: Text('Sessions — ${widget.device.displayName}'),
+      title: Text(context.l.sessionsOf(widget.device.displayName)),
       content: SizedBox(
         width: dialogWidth,
         child: _sessions == null
             ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
             : _sessions!.isEmpty
-                ? const Padding(padding: EdgeInsets.all(16), child: Text('No active sessions.'))
+                ? Padding(padding: EdgeInsets.all(16), child: Text(context.l.noActiveSessions))
                 : ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: dialogHeight),
                     child: SingleChildScrollView(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: ConstrainedBox(
+                      child: HScroll(
+                child: ConstrainedBox(
                           constraints: BoxConstraints(minWidth: dialogWidth),
                           child: DataTable(
                             columnSpacing: 16,
@@ -515,13 +518,13 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
                                           }),
                                 ),
                               ),
-                              const DataColumn(label: Text('')),
-                              const DataColumn(label: Text('Device')),
-                              const DataColumn(label: Text('Store')),
-                              const DataColumn(label: Text('App Version')),
-                              const DataColumn(label: Text('Created')),
-                              const DataColumn(label: Text('Last Seen')),
-                              const DataColumn(label: Text('')),
+                              DataColumn(label: Text(''.toUpperCase())),
+                              DataColumn(label: Text(context.l.device.toUpperCase())),
+                              DataColumn(label: Text(context.l.store.toUpperCase())),
+                              DataColumn(label: Text(context.l.appVersion.toUpperCase())),
+                              DataColumn(label: Text(context.l.created.toUpperCase())),
+                              DataColumn(label: Text(context.l.lastSeenTitle.toUpperCase())),
+                              DataColumn(label: Text(''.toUpperCase())),
                             ],
                             rows: _sessions!.map((s) {
                               final isLatest = s['latest'] == true;
@@ -530,7 +533,7 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
                                   : '—';
                               final lastSeen = s['lastSeenAt'] != null
                                   ? _dtFmt.format(DateTime.parse(s['lastSeenAt'].toString()).toLocal())
-                                  : 'Never used';
+                                  : context.l.neverUsed;
                               final ref = s['ref'].toString();
                               return DataRow(cells: [
                                 DataCell(Checkbox(
@@ -545,7 +548,7 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
                                             }
                                           }),
                                 )),
-                                DataCell(isLatest ? const _Badge('Current', Colors.green) : const SizedBox.shrink()),
+                                DataCell(isLatest ? _Badge(context.l.current, Colors.green) : const SizedBox.shrink()),
                                 DataCell(Text(sessionInfoText(s['info']))),
                                 DataCell(Text(s['storeName']?.toString() ?? '—')),
                                 DataCell(Text(s['appVersion']?.toString() ?? '—')),
@@ -553,7 +556,7 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
                                 DataCell(Text(lastSeen)),
                                 DataCell(IconButton(
                                   icon: const Icon(Icons.link_off, size: 18),
-                                  tooltip: 'Disconnect',
+                                  tooltip: context.l.disconnect,
                                   onPressed: _busy ? null : () => _disconnect(ref),
                                 )),
                               ]);
@@ -568,14 +571,14 @@ class _DeviceSessionsDialogState extends State<_DeviceSessionsDialog> {
         TextButton.icon(
           onPressed: _busy || _selected.isEmpty ? null : _disconnectSelected,
           icon: const Icon(Icons.link_off, size: 16),
-          label: Text('Disconnect Selected${_selected.isEmpty ? '' : ' (${_selected.length})'}'),
+          label: Text(context.l.disconnectSelected(_selected.isEmpty ? '' : ' (${_selected.length})')),
         ),
         TextButton.icon(
           onPressed: _busy || (_sessions?.isEmpty ?? true) ? null : _signOutAll,
           icon: const Icon(Icons.logout, size: 16),
-          label: const Text('Sign Out All'),
+          label: Text(context.l.signOutAll),
         ),
-        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.l.close)),
       ],
     );
   }

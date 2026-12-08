@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
   static const seed = Color(0xFF6B1A2A);
-  static const primary = Color(0xFF9B4252);
-  static const primarySoft = Color(0xFFF7E3E6);
-  static const success = Color(0xFF2E7D32);
-  static const gold = Color(0xFFE9C46A);
+  static const primary = Color(0xFF8F4952);
+  static const primarySoft = Color(0xFFFFE9E9);
+  static const success = Color(0xFF388E3C);
+  /// The menu's own color, apart from the page theme.
+  static const navigation = Color(0xFF0C4136);
+  static const gold = Color(0xFFF2C45A);
 
   /// Series colors for charts: maroon first, then hues kept apart in a fixed
   /// order (checked for color-blind separation on light and dark cards).
@@ -39,21 +41,22 @@ ColorScheme _scheme(Brightness brightness) {
       onPrimary: Colors.white,
       primaryContainer: AppColors.primarySoft,
       onPrimaryContainer: const Color(0xFF5C1F2C),
-      surface: Colors.white,
-      onSurface: const Color(0xFF2A1A1D),
-      onSurfaceVariant: const Color(0xFF7A6468),
-      surfaceContainerLowest: const Color(0xFFFDF6F6),
-      // Menus, dialogs and pickers stay clean white; table headings barely tinted.
-      surfaceContainerLow: Colors.white,
-      surfaceContainer: Colors.white,
-      surfaceContainerHigh: Colors.white,
-      surfaceContainerHighest: const Color(0xFFFAF1F2),
-      outline: const Color(0xFFA98F94),
-      outlineVariant: const Color(0xFFEBD9DC),
+      surface: const Color(0xFFF9EEED),
+      onSurface: const Color(0xFF22191A),
+      onSurfaceVariant: const Color(0xFF6F5B5D),
+      surfaceContainerLowest: const Color(0xFFFFF8F7),
+      // Menus, dialogs and pickers stay light, on the page color.
+      surfaceContainerLow: const Color(0xFFFFF8F7),
+      surfaceContainer: const Color(0xFFFFF8F7),
+      surfaceContainerHigh: const Color(0xFFFFF8F7),
+      surfaceContainerHighest: const Color(0xFFF3E3E3),
+      outline: const Color(0xFF857374),
+      outlineVariant: const Color(0xFFD9C3C5),
+      error: const Color(0xFFC62828),
     );
   }
   return base.copyWith(
-    primary: const Color(0xFFC46A7B),
+    primary: const Color(0xFFB9606F),
     onPrimary: Colors.white,
     primaryContainer: const Color(0xFF3A2229),
     onPrimaryContainer: const Color(0xFFF7E3E6),
@@ -70,7 +73,32 @@ ColorScheme _scheme(Brightness brightness) {
   );
 }
 
-ThemeData buildTheme(Brightness brightness) {
+/// Letter spacing pulls Arabic's joined letters apart, so it is removed.
+TextTheme _joined(TextTheme t) {
+  TextStyle? s(TextStyle? x) => x?.copyWith(letterSpacing: 0);
+  return t.copyWith(
+    displayLarge: s(t.displayLarge), displayMedium: s(t.displayMedium),
+    displaySmall: s(t.displaySmall), headlineLarge: s(t.headlineLarge),
+    headlineMedium: s(t.headlineMedium), headlineSmall: s(t.headlineSmall),
+    titleLarge: s(t.titleLarge), titleMedium: s(t.titleMedium),
+    titleSmall: s(t.titleSmall), bodyLarge: s(t.bodyLarge),
+    bodyMedium: s(t.bodyMedium), bodySmall: s(t.bodySmall),
+    labelLarge: s(t.labelLarge), labelMedium: s(t.labelMedium),
+    labelSmall: s(t.labelSmall),
+  );
+}
+
+ThemeData buildTheme(Brightness brightness, {bool arabic = false}) {
+  final theme = _theme(brightness);
+  if (!arabic) return theme;
+  // The localized defaults are merged on top by MaterialApp, so set them too.
+  return theme.copyWith(
+    textTheme: _joined(Typography.material2021().tall.merge(theme.textTheme)),
+    primaryTextTheme: _joined(Typography.material2021().tall.merge(theme.primaryTextTheme)),
+  );
+}
+
+ThemeData _theme(Brightness brightness) {
   final scheme = _scheme(brightness);
   OutlineInputBorder soft(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -103,9 +131,32 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       color: scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: scheme.outlineVariant),
       ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? scheme.primary : scheme.primaryContainer),
+        foregroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.primary),
+        iconColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.primary),
+        side: WidgetStatePropertyAll(BorderSide(color: scheme.primaryContainer, width: 3)),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+      ),
+    ),
+    // Table headings small and muted, rows pink under the pointer.
+    dataTableTheme: DataTableThemeData(
+      headingTextStyle: TextStyle(
+          fontFamily: 'Poppins',
+          fontFamilyFallback: _fontFallback,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurfaceVariant),
+      dataRowColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? scheme.primaryContainer : null),
     ),
     // One look for every text field and drop-down in the app.
     inputDecorationTheme: InputDecorationTheme(
@@ -120,21 +171,21 @@ ThemeData buildTheme(Brightness brightness) {
   );
 }
 
-/// Colors of the maroon sidebar, given to everything drawn inside it. There
+/// Colors of the green sidebar, given to everything drawn inside it. There
 /// `primary` is the selected text and `primaryContainer` the selected row.
 ThemeData sidebarTheme(ThemeData app) {
-  final dark = app.brightness == Brightness.dark;
-  final surface = dark ? const Color(0xFF2A1216) : AppColors.seed;
+  const surface = AppColors.navigation;
   final scheme = app.colorScheme.copyWith(
     surface: surface,
     surfaceContainerHigh: surface,
-    onSurface: const Color(0xFFFBEDEF),
-    onSurfaceVariant: const Color(0xFFE0BEC5),
-    primary: Colors.white,
-    onPrimary: AppColors.seed,
-    primaryContainer: dark ? const Color(0xFF7A3341) : AppColors.primary,
-    onPrimaryContainer: Colors.white,
-    outline: const Color(0xFFCB98A1),
+    onSurface: const Color(0xFFE6F2EC),
+    onSurfaceVariant: const Color(0xFFA9CCBD),
+    // The selected entry: a faint white fill with gold text, icon and edge.
+    primary: AppColors.gold,
+    onPrimary: AppColors.navigation,
+    primaryContainer: Colors.white.withValues(alpha: 0.14),
+    onPrimaryContainer: AppColors.gold,
+    outline: const Color(0xFF7FB09C),
     outlineVariant: Colors.white24,
     error: const Color(0xFFFFB4AB),
   );

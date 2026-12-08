@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../theme/brand.dart';
 
 class KpiCard extends StatelessWidget {
   final String label;
@@ -27,8 +28,8 @@ class KpiCard extends StatelessWidget {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
@@ -46,10 +47,10 @@ class KpiCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
+                        letterSpacing: Directionality.of(context) == TextDirection.rtl ? 0 : 0.5,
                       ),
                     ),
                   ),
@@ -107,7 +108,7 @@ class KpiCard extends StatelessWidget {
                         height: 40,
                         child: _Sparkline(
                           data: sparkline!,
-                          color: isNeg ? const Color(0xFFE53935) : scheme.primary,
+                          color: isNeg ? const Color(0xFFE53935) : AppColors.success,
                         ),
                       ),
                     )

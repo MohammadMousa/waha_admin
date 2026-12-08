@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
+
 /// Shared visual constants for toolbar filter controls (dropdowns, search
 /// fields, and similar pickers) so every screen renders them identically.
 /// Height is fixed explicitly rather than derived from padding, since
@@ -27,9 +29,6 @@ class WahaFilterDropdown<T> extends StatefulWidget {
   /// Box colour; defaults to the surface colour.
   final Color? fillColor;
 
-  /// Colours of the closed box when it sits on a differently coloured panel;
-  /// the opened list always uses the surrounding theme.
-  final ColorScheme? boxScheme;
 
   const WahaFilterDropdown({
     super.key,
@@ -39,7 +38,6 @@ class WahaFilterDropdown<T> extends StatefulWidget {
     required this.onChanged,
     this.expand = false,
     this.fillColor,
-    this.boxScheme,
   });
 
   @override
@@ -99,7 +97,7 @@ class _WahaFilterDropdownState<T> extends State<WahaFilterDropdown<T>> {
                 ),
               ))
           .toList(),
-      child: _box(widget.boxScheme ?? scheme, isPlaceholder),
+      child: _box(scheme, isPlaceholder),
     );
   }
 
@@ -143,7 +141,7 @@ class _WahaFilterDropdownState<T> extends State<WahaFilterDropdown<T>> {
 /// font so search and filter controls sit in the same visual theme.
 class WahaSearchField extends StatelessWidget {
   final TextEditingController controller;
-  final String hintText;
+  final String? hintText;
   final double width;
 
   /// Called when the user presses Enter.
@@ -162,7 +160,7 @@ class WahaSearchField extends StatelessWidget {
   const WahaSearchField({
     super.key,
     required this.controller,
-    this.hintText = 'Search…',
+    this.hintText,
     this.width = 220,
     this.onSubmitted,
     this.onClear,
@@ -205,7 +203,7 @@ class WahaSearchField extends StatelessWidget {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: hintText,
+                hintText: hintText ?? context.l.search,
                 hintStyle: TextStyle(
                     fontSize: kWahaFilterControlFontSize,
                     color: scheme.onSurfaceVariant),
@@ -237,14 +235,14 @@ class WahaFilterDateRange extends StatelessWidget {
   final DateTimeRange? range;
   final VoidCallback onTap;
   final VoidCallback? onClear;
-  final String hint;
+  final String? hint;
 
   const WahaFilterDateRange({
     super.key,
     required this.range,
     required this.onTap,
     this.onClear,
-    this.hint = 'Select date range',
+    this.hint,
   });
 
   @override
@@ -269,7 +267,7 @@ class WahaFilterDateRange extends StatelessWidget {
           children: [
             Icon(Icons.calendar_today_outlined, size: 16, color: scheme.primary),
             const SizedBox(width: 8),
-            Text(r == null ? hint : '${fmt(r.start)}  –  ${fmt(r.end)}',
+            Text(r == null ? (hint ?? context.l.selectDateRange) : '${fmt(r.start)}  –  ${fmt(r.end)}',
                 style: const TextStyle(fontSize: kWahaFilterControlFontSize)),
             if (r != null && onClear != null) ...[
               const SizedBox(width: 8),
@@ -285,6 +283,10 @@ class WahaFilterDateRange extends StatelessWidget {
   }
 }
 
+/// Record numbers in tables: bold, in the theme color.
+TextStyle wahaIdStyle(BuildContext context) =>
+    TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600);
+
 /// Header label for a sortable [DataColumn], drawn like the Orders report: a
 /// faint two-way arrow on every sortable column, and a solid up/down arrow on
 /// the column the table is currently sorted by. Use it without the DataTable's
@@ -295,7 +297,7 @@ Widget wahaSortableLabel(BuildContext context, String text,
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(text.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(width: 3),
       Icon(
         active ? (asc ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more,

@@ -4,7 +4,13 @@ import 'dart:html' as html;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
+import '../utils/order_status.dart';
+import '../state/auth_state.dart';
+import '../router/routes.dart';
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../utils/number_format.dart';
 import 'adaptive_shell.dart';
 
@@ -22,7 +28,7 @@ class RecentOrdersTable extends StatelessWidget {
             ? Map<String, dynamic>.from(raw)
             : Map<String, dynamic>.from(
                 jsonDecode(raw.toString()) as Map);
-        return (m['en'] ?? m['ar'] ?? '').toString().trim();
+        return parseLocalizedName(m);
       } catch (_) {}
     }
     return (o['store_name'] ?? '—').toString();
@@ -84,15 +90,28 @@ class RecentOrdersTable extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('Recent Orders',
+                Text(context.l.recentOrders,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700)),
                 const Spacer(),
+                if (context.watch<AuthState>().hasPermission('VIEW_ALL_ORDERS')) ...[
+                  OutlinedButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed(Routes.orders),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: scheme.primary),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    ),
+                    child: Text(context.l.viewAll, style: const TextStyle(fontSize: 13)),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 FilledButton.icon(
                   icon: const Icon(Icons.upload_outlined, size: 16),
-                  label: const Text('Export', style: TextStyle(fontSize: 13)),
+                  label: Text(context.l.export, style: const TextStyle(fontSize: 13)),
                   onPressed: orders.isEmpty ? null : _exportCsv,
                   style: FilledButton.styleFrom(
                     padding:
@@ -106,10 +125,10 @@ class RecentOrdersTable extends StatelessWidget {
             if (!compact) ...[
               _buildRow(
                 id: '#',
-                branch: 'Branch',
-                date: 'Date',
-                total: 'Total',
-                status: 'Status',
+                branch: context.l.branch,
+                date: context.l.date,
+                total: context.l.total,
+                status: context.l.status,
                 isHeader: true,
                 scheme: scheme,
               ),
@@ -119,7 +138,7 @@ class RecentOrdersTable extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
-                  child: Text('No recent orders',
+                  child: Text(context.l.noRecentOrders,
                       style: TextStyle(color: scheme.outline)),
                 ),
               )
@@ -241,7 +260,9 @@ class RecentOrdersTable extends StatelessWidget {
             child: Center(
               child: isHeader
                   ? _cell(status, true, scheme)
-                  : _StatusBadge(statusValue ?? ''),
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _StatusBadge(statusValue ?? '')),
             ),
           ),
         ],
@@ -275,6 +296,7 @@ class _StatusBadge extends StatelessWidget {
       'CANCELLED' => (Colors.red.shade50, Colors.red.shade700),
       _ => (Colors.grey.shade100, Colors.grey.shade700),
     };
+    final label = orderStatusLabel(context.l, s);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -282,7 +304,7 @@ class _StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        s,
+        label,
         maxLines: 1,
         softWrap: false,
         style: TextStyle(fontSize: 11, color: fg, fontWeight: FontWeight.w600),

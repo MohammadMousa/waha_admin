@@ -1,6 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import 'chart_style.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/brand.dart';
 import '../utils/chart_ticks.dart';
 
@@ -11,7 +13,7 @@ class MonthlyBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    if (series.isEmpty) return const Center(child: Text('No data'));
+    if (series.isEmpty) return Center(child: Text(context.l.noData));
 
     final maxVal = series
         .map((e) => (e['value'] as num?)?.toDouble() ?? 0)
@@ -49,7 +51,7 @@ class MonthlyBarChart extends StatelessWidget {
             tooltipMargin: 2,
             getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
               short(rod.toY),
-              TextStyle(fontSize: 10, color: scheme.onSurface, fontWeight: FontWeight.w600),
+              TextStyle(fontSize: 12, color: scheme.onSurface, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -82,7 +84,7 @@ class MonthlyBarChart extends StatelessWidget {
                     ? '${(v / 1000).toStringAsFixed(1)}k'
                     : v.toStringAsFixed(0);
                 return Text(label,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey));
+                    style: axisStyle(context));
               },
             ),
           ),
@@ -95,7 +97,7 @@ class MonthlyBarChart extends StatelessWidget {
                 if (i < 0 || i >= series.length) return const SizedBox.shrink();
                 var label = series[i]['label'] as String? ?? '';
                 if (i == partial && !narrow) {
-                  label = '${label.split(' ').first} (to date)';
+                  label = context.l.toDate(label.split(' ').first);
                 }
                 // Phones: "Jun 2026" becomes "Jun 26" and long ranges show
                 // only some months, so the labels never overlap.
@@ -110,7 +112,7 @@ class MonthlyBarChart extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(label,
-                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      style: axisStyle(context)),
                 );
               },
             ),

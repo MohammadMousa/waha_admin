@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'waha_filter_controls.dart';
+import '../l10n/l10n_ext.dart';
 
 /// Type-to-search product picker for filters where a plain dropdown doesn't
 /// scale — a catalog can run into the thousands of products, so this queries
@@ -10,7 +11,7 @@ class ProductSearchField extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function(String query) onSearch;
   final String Function(Map<String, dynamic> product) labelBuilder;
   final ValueChanged<Map<String, dynamic>?> onSelected;
-  final String hintText;
+  final String? hintText;
   final double width;
 
   const ProductSearchField({
@@ -18,7 +19,7 @@ class ProductSearchField extends StatefulWidget {
     required this.onSearch,
     required this.labelBuilder,
     required this.onSelected,
-    this.hintText = 'Search product…',
+    this.hintText,
     this.width = 220,
   });
 
@@ -127,8 +128,11 @@ class _ProductSearchFieldState extends State<ProductSearchField> {
                 style: TextStyle(fontSize: kWahaFilterControlFontSize, color: scheme.onSurface),
                 decoration: InputDecoration(
                   isCollapsed: true,
+                  filled: false,
                   border: InputBorder.none,
-                  hintText: widget.hintText,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  hintText: widget.hintText ?? context.l.searchProduct,
                   hintStyle: TextStyle(fontSize: kWahaFilterControlFontSize, color: scheme.onSurfaceVariant),
                 ),
               ),

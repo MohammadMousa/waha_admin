@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/device.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -86,24 +87,24 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
   Future<void> _save() async {
     final username = _username.text.trim();
     if (username.isEmpty) {
-      setState(() => _error = 'Username is required.');
+      setState(() => _error = context.l.usernameRequired);
       return;
     }
     if (_isCreate && _pinCode.text.trim().length != 6) {
-      setState(() => _error = 'PIN must be exactly 6 digits');
+      setState(() => _error = context.l.pinSixDigits);
       return;
     }
     if (!_isCreate && _pinCode.text.trim().isNotEmpty && _pinCode.text.trim().length != 6) {
-      setState(() => _error = 'PIN must be exactly 6 digits');
+      setState(() => _error = context.l.pinSixDigits);
       return;
     }
     if (_isCreate && _selectedStoreId == null) {
-      setState(() => _error = 'A store is required.');
+      setState(() => _error = context.l.storeRequired);
       return;
     }
     final deviceNo = int.tryParse(_deviceNo.text.trim());
     if (_deviceNo.text.trim().isNotEmpty && (deviceNo == null || deviceNo < 1 || deviceNo > 99)) {
-      setState(() => _error = 'Device number must be between 1 and 99.');
+      setState(() => _error = context.l.deviceNumberRange);
       return;
     }
     setState(() {
@@ -114,7 +115,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
     if (token == null) {
       setState(() {
         _saving = false;
-        _error = 'Not logged in.';
+        _error = context.l.notLoggedIn;
       });
       return;
     }
@@ -192,7 +193,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
             border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
           ),
           child: Text(
-            'Device Created',
+            context.l.deviceCreatedTitle,
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -213,17 +214,16 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                       size: 48,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Device created successfully.',
+                    Text(
+                      context.l.deviceCreated,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Store this device key on the kiosk for identification — '
-                      'it will not be shown again.',
+                    Text(
+                      context.l.storeKeyNote,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -238,7 +238,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Done'),
+                      child: Text(context.l.done),
                     ),
                   ],
                 ),
@@ -267,7 +267,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                _isCreate ? 'New Device' : 'Edit Device',
+                _isCreate ? context.l.newDevice : context.l.editDevice,
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -300,7 +300,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Save'),
+                      : Text(context.l.save),
                 ),
             ],
           ),
@@ -316,14 +316,14 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _Label('Credentials'),
+                          _Label(context.l.credentials),
                           const SizedBox(height: 8),
                           TextField(
                             controller: _username,
                             enabled: _isCreate,
                             autocorrect: false,
-                            decoration: const InputDecoration(
-                              labelText: 'Username *',
+                            decoration: InputDecoration(
+                              labelText: context.l.usernameStar,
                               prefixIcon: Icon(Icons.person_outline),
                             ),
                           ),
@@ -335,8 +335,8 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                             maxLength: 6,
                             decoration: InputDecoration(
                               labelText: _isCreate
-                                  ? 'PIN code *'
-                                  : 'New PIN (leave blank to keep)',
+                                  ? context.l.pinStar
+                                  : context.l.newPinKeep,
                               counterText: '',
                               prefixIcon: const Icon(Icons.pin_outlined),
                               suffixIcon: IconButton(
@@ -369,7 +369,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: SelectableText(
-                                      'Device key: ${widget.device!.deviceKey}',
+                                      context.l.deviceKeyIs(widget.device!.deviceKey!),
                                       style: const TextStyle(
                                         fontFamily: 'monospace',
                                         fontSize: 12,
@@ -383,28 +383,28 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                           const SizedBox(height: 20),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Enabled'),
+                            title: Text(context.l.enabled),
                             subtitle: Text(
                               _enabled
-                                  ? 'Device can sign in'
-                                  : 'Sign-in disabled',
+                                  ? context.l.deviceCanSignIn
+                                  : context.l.signInDisabled,
                             ),
                             value: _enabled,
                             onChanged: (v) => setState(() => _enabled = v),
                           ),
                           const Divider(height: 32),
-                          _Label('Assignment'),
+                          _Label(context.l.assignment),
                           const SizedBox(height: 12),
                           DropdownButtonFormField<int?>(
                             value: _selectedStoreId,
-                            decoration: const InputDecoration(
-                              labelText: 'Store *',
+                            decoration: InputDecoration(
+                              labelText: context.l.storeStar,
                               prefixIcon: Icon(Icons.store_outlined),
                             ),
                             items: [
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('— none —'),
+                                child: Text(context.l.noneDash),
                               ),
                               ...(_stores ?? []).map(
                                 (s) => DropdownMenuItem<int?>(
@@ -418,8 +418,8 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                           const SizedBox(height: 12),
                           DropdownButtonFormField<String>(
                             value: _deviceType,
-                            decoration: const InputDecoration(
-                              labelText: 'Device type',
+                            decoration: InputDecoration(
+                              labelText: context.l.deviceType,
                               prefixIcon: Icon(Icons.devices_outlined),
                             ),
                             items: _kDeviceTypes
@@ -435,7 +435,7 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                             },
                           ),
                           const Divider(height: 32),
-                          _Label('Order numbers'),
+                          _Label(context.l.orderNumbers),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _deviceNo,
@@ -444,11 +444,11 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
-                              labelText: 'Device number (1–99)',
+                              labelText: context.l.deviceNumberLabel,
                               counterText: '',
                               helperText: _isCreate
-                                  ? 'Leave empty to use the lowest free number in the store.'
-                                  : 'Must be unique in the store. Moving the device to another store keeps the number only if it is free there.',
+                                  ? context.l.lowestFree
+                                  : context.l.uniqueInStore,
                               helperMaxLines: 3,
                               prefixIcon: const Icon(Icons.pin_outlined),
                             ),
@@ -459,12 +459,12 @@ class _DeviceEditScreenState extends State<DeviceEditScreen> {
                             deviceNo: int.tryParse(_deviceNo.text.trim()),
                           ),
                           const Divider(height: 32),
-                          _Label('Details'),
+                          _Label(context.l.details),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _name,
-                            decoration: const InputDecoration(
-                              labelText: 'Display name',
+                            decoration: InputDecoration(
+                              labelText: context.l.displayName,
                               prefixIcon: Icon(Icons.label_outline),
                             ),
                           ),
@@ -546,24 +546,23 @@ class _OrderNumberPreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Order reference pattern',
+          Text(context.l.referencePattern,
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           const SizedBox(height: 10),
           Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              segment(prefix, 'Store id', editable: false),
+              segment(prefix, context.l.storeIdLabel, editable: false),
               dash(),
-              segment(device, 'Device', editable: true),
+              segment(device, context.l.device, editable: true),
               dash(),
-              segment('###', 'Serial', editable: false),
+              segment('###', context.l.serial, editable: false),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Orders taken offline on this device get a reference like this. The first part is the '
-            "store's id, the serial counts 001 to 999 on the kiosk; only the device part is set here.",
+            context.l.referencePatternNote,
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],

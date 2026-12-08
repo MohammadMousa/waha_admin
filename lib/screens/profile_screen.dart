@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -72,7 +73,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _profileLoading = false);
-      showErrorDialog(context, e is ApiException ? e.message : 'Could not load the profile: $e');
+      showErrorDialog(context, e is ApiException ? e.message : context.l.profileLoadFailed('$e'));
     }
   }
 
@@ -82,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (token == null || auth.apiLevel < 5) return;
     final changed = _pd.changed();
     if (changed.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nothing to save.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.nothingToSave)));
       return;
     }
     setState(() => _profileSaving = true);
@@ -94,11 +95,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _profileSaving = false;
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Personal details saved.')));
+          .showSnackBar(SnackBar(content: Text(context.l.detailsSaved)));
     } catch (e) {
       if (!mounted) return;
       setState(() => _profileSaving = false);
-      showErrorDialog(context, e is ApiException ? e.message : 'Could not save: $e');
+      showErrorDialog(context, e is ApiException ? e.message : context.l.couldNotSave('$e'));
     }
   }
 
@@ -110,7 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final file = res?.files.single;
     if (file == null || file.bytes == null || !mounted) return;
     if (file.size > 5 * 1024 * 1024) {
-      showErrorDialog(context, 'The picture is too large (5 MB at most).');
+      showErrorDialog(context, context.l.pictureTooLarge);
       return;
     }
     setState(() => _avatarBusy = true);
@@ -122,7 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _avatarBusy = false);
-      showErrorDialog(context, e is ApiException ? e.message : 'Could not upload: $e');
+      showErrorDialog(context, e is ApiException ? e.message : context.l.couldNotUpload('$e'));
     }
   }
 
@@ -138,7 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _avatarBusy = false);
-      showErrorDialog(context, e is ApiException ? e.message : 'Could not remove: $e');
+      showErrorDialog(context, e is ApiException ? e.message : context.l.couldNotRemove('$e'));
     }
   }
 
@@ -157,15 +158,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final next = _newPasswordCtrl.text;
     final confirm = _confirmPasswordCtrl.text;
     if (current.isEmpty || next.isEmpty || confirm.isEmpty) {
-      setState(() => _error = 'All fields are required.');
+      setState(() => _error = context.l.allFieldsRequired);
       return;
     }
     if (next.length < 8) {
-      setState(() => _error = 'New password must be at least 8 characters.');
+      setState(() => _error = context.l.passwordMin);
       return;
     }
     if (next != confirm) {
-      setState(() => _error = 'New password and confirmation do not match.');
+      setState(() => _error = context.l.passwordMismatch);
       return;
     }
     final token = context.read<AuthState>().token;
@@ -179,12 +180,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _confirmPasswordCtrl.clear();
       setState(() { _saving = false; _changingPassword = false; });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Password changed successfully.')));
+          .showSnackBar(SnackBar(content: Text(context.l.passwordChanged)));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = e.statusCode == 401 ? 'Current password is incorrect.' : e.message;
+        _error = e.statusCode == 401 ? context.l.currentPasswordWrong : e.message;
       });
     } catch (e) {
       if (!mounted) return;
@@ -231,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 FormPageHeader(
-                  title: 'My Profile',
+                  title: context.l.myProfile,
                   showSave: hasProfile,
                   saving: _profileSaving,
                   onSave: _saveProfile,
@@ -250,55 +251,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 24),
                             ],
-                            const FormSectionLabel('Account'),
+                            FormSectionLabel(context.l.account),
                             const SizedBox(height: 12),
                             TextFormField(
                               initialValue: auth.username ?? '',
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Username',
+                              decoration: InputDecoration(
+                                labelText: context.l.username,
                                 prefixIcon: Icon(Icons.person_outline),
                               ),
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
-                              initialValue: roleDisplayName(auth.roleName),
+                              initialValue: roleDisplayName(context.l, auth.roleName),
                               readOnly: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Role',
+                              decoration: InputDecoration(
+                                labelText: context.l.role,
                                 prefixIcon: Icon(Icons.badge_outlined),
                               ),
                             ),
                             if (hasProfile) ...[
                               const Divider(height: 32),
-                              const FormSectionLabel('Personal Info'),
+                              FormSectionLabel(context.l.personalInfo),
                               const SizedBox(height: 12),
                               PersonalDetailsFields(controller: _pd),
                             ],
                             const Divider(height: 32),
-                            const FormSectionLabel('Security'),
+                            FormSectionLabel(context.l.security),
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                Text('Password', style: Theme.of(context).textTheme.titleSmall),
+                                Text(context.l.password, style: Theme.of(context).textTheme.titleSmall),
                                 const Spacer(),
                                 if (!_changingPassword)
                                   TextButton(
                                     onPressed: () => setState(() => _changingPassword = true),
-                                    child: const Text('Change Password'),
+                                    child: Text(context.l.changePassword),
                                   ),
                               ],
                             ),
                             if (_changingPassword) ...[
                               const SizedBox(height: 8),
-                              _passwordField(_currentPasswordCtrl, 'Current Password', _obscureCurrent,
+                              _passwordField(_currentPasswordCtrl, context.l.currentPassword, _obscureCurrent,
                                   () => setState(() => _obscureCurrent = !_obscureCurrent)),
                               const SizedBox(height: 12),
-                              _passwordField(_newPasswordCtrl, 'New Password', _obscureNew,
+                              _passwordField(_newPasswordCtrl, context.l.newPassword, _obscureNew,
                                   () => setState(() => _obscureNew = !_obscureNew),
-                                  helper: 'At least 8 characters'),
+                                  helper: context.l.atLeast8),
                               const SizedBox(height: 12),
-                              _passwordField(_confirmPasswordCtrl, 'Confirm New Password',
+                              _passwordField(_confirmPasswordCtrl, context.l.confirmNewPassword,
                                   _obscureConfirm, () => setState(() => _obscureConfirm = !_obscureConfirm),
                                   onSubmitted: _submit),
                               const SizedBox(height: 16),
@@ -306,7 +307,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 children: [
                                   TextButton(
                                     onPressed: _saving ? null : _cancelChangePassword,
-                                    child: const Text('Cancel'),
+                                    child: Text(context.l.cancel),
                                   ),
                                   const SizedBox(width: 8),
                                   FilledButton(
@@ -316,7 +317,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             width: 18,
                                             height: 18,
                                             child: CircularProgressIndicator(strokeWidth: 2))
-                                        : const Text('Save password'),
+                                        : Text(context.l.savePassword),
                                   ),
                                 ],
                               ),
@@ -326,12 +327,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const Divider(height: 24),
                               Row(
                                 children: [
-                                  Text('Active sessions',
+                                  Text(context.l.activeSessions,
                                       style: Theme.of(context).textTheme.titleSmall),
                                   const Spacer(),
                                   TextButton(
                                     onPressed: _showSessions,
-                                    child: const Text('View sessions'),
+                                    child: Text(context.l.viewSessions),
                                   ),
                                 ],
                               ),
@@ -351,12 +352,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog<void>(
       context: context,
       builder: (_) => AccountSessionsDialog(
-        title: 'My sessions',
+        title: context.l.mySessions,
         load: (t) => ApiClient().getMySessions(t),
         deleteOne: (ref, t) => ApiClient().deleteMySession(ref, t),
         signOutAll: (t) => ApiClient().signOutMyOtherSessions(t),
-        signOutLabel: 'Sign out other devices',
-        signOutQuestion: 'Sign out every other device? This one stays signed in.',
+        signOutLabel: context.l.signOutOthers,
+        signOutQuestion: context.l.signOutOthersQ,
       ),
     );
   }

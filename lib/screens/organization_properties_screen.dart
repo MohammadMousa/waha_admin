@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -117,7 +119,7 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
     } on ApiException catch (e) {
       if (mounted) await showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) await showErrorDialog(context, 'Save failed: $e');
+      if (mounted) await showErrorDialog(context, context.l.saveFailed('$e'));
     }
   }
 
@@ -127,14 +129,14 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete "$key"?'),
-        content: const Text('This removes the property for your organization. It cannot be undone.'),
+        title: Text(context.l.deleteKeyQ(key)),
+        content: Text(context.l.removesProperty),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -146,7 +148,7 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
     } on ApiException catch (e) {
       if (mounted) await showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) await showErrorDialog(context, 'Delete failed: $e');
+      if (mounted) await showErrorDialog(context, context.l.deleteFailed('$e'));
     }
   }
 
@@ -157,18 +159,22 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
     if (result == null || !mounted) return;
     try {
       final updated = await ApiClient().patchOrganizationInfo(token, {field: result});
-      if (mounted) setState(() => _orgInfo = updated);
+      if (mounted) {
+        setState(() => _orgInfo = updated);
+        final auth = context.read<AuthState>();
+        if (!auth.isSuperAdmin) auth.setOrganizationName(updated['name']?.toString());
+      }
     } on ApiException catch (e) {
       if (mounted) await showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) await showErrorDialog(context, 'Save failed: $e');
+      if (mounted) await showErrorDialog(context, context.l.saveFailed('$e'));
     }
   }
 
   List<Widget> _orgInfoRows(ColorScheme scheme) {
     final info = _orgInfo!;
     final vat = info['vatRate'];
-    final vatLabel = vat == null ? 'Not set' : '${((vat as num) * 100).toStringAsFixed(2)}%';
+    final vatLabel = vat == null ? context.l.notSet : '${((vat as num) * 100).toStringAsFixed(2)}%';
     Widget row(String label, String value, String field) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: FramedCard(
@@ -188,7 +194,7 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                 ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 20),
-                  tooltip: 'Edit',
+                  tooltip: context.l.edit,
                   onPressed: () => _editOrgField(field),
                 ),
               ],
@@ -196,10 +202,10 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
           ),
         );
     return [
-      row('Name', '${info['name'] ?? '—'}', 'name'),
-      row('Slug', '${info['slug'] ?? '—'}', 'slug'),
-      row('Currency', '${info['currency'] ?? '—'}', 'currency'),
-      row('VAT Rate', vatLabel, 'vatRate'),
+      row(context.l.name, '${info['name'] ?? '—'}', 'name'),
+      row(context.l.slug, '${info['slug'] ?? '—'}', 'slug'),
+      row(context.l.currency, '${info['currency'] ?? '—'}', 'currency'),
+      row(context.l.vatRate, vatLabel, 'vatRate'),
     ];
   }
 
@@ -285,7 +291,7 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
             children: [
               WahaSearchField(
                 controller: _searchCtrl,
-                hintText: 'Search properties',
+                hintText: context.l.searchProperties,
                 width: 260,
                 onSubmitted: () => setState(() { _search = _searchCtrl.text; _page = 0; }),
                 onClear: () => setState(() { _search = ''; _page = 0; }),
@@ -293,16 +299,18 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
               ),
               WahaFilterDropdown<String?>(
                 value: _group,
-                hint: 'All properties',
+                hint: context.l.allProperties,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('All properties')),
-                  ..._groups.map((g) => DropdownMenuItem(value: g, child: Text(g))),
+                  DropdownMenuItem(value: null, child: Text(context.l.allProperties)),
+                  ..._groups.map((g) => DropdownMenuItem(
+                      value: g,
+                      child: Text(g == 'Custom' ? context.l.custom : context.l.groupOffline))),
                 ],
                 onChanged: (v) => setState(() { _group = v; _page = 0; }),
               ),
               FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Property'),
+                label: Text(context.l.addProperty),
                 onPressed: () => _addOrEdit(),
               ),
             ],
@@ -324,8 +332,8 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                       ? Center(
                           child: Text(
                               _items.isEmpty
-                                  ? 'No organization properties set'
-                                  : 'No properties match',
+                                  ? context.l.noProperties
+                                  : context.l.noPropertiesMatch,
                               style: TextStyle(color: scheme.outline)))
                       : LayoutBuilder(
                           builder: (_, c) {
@@ -333,9 +341,8 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                             final valueW = (w * 0.2).clamp(120.0, 320.0);
                             final descW = (w * 0.33).clamp(180.0, 520.0);
                             final defW = (w * 0.1).clamp(70.0, 160.0);
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
+                            return HScroll(
+                child: ConstrainedBox(
                                 constraints: BoxConstraints(minWidth: w),
                                 child: SingleChildScrollView(
                                   child: DataTable(
@@ -346,12 +353,12 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                                     dataRowMinHeight: 44,
                                     dataRowMaxHeight: 60,
                                     columns: [
-                                      _col('Name', 0),
-                                      _col('Value', 1),
-                                      _col('Description', 2),
-                                      _col('Default', 3),
-                                      const DataColumn(
-                                          label: Text('', style: TextStyle(fontWeight: FontWeight.w600))),
+                                      _col(context.l.name, 0),
+                                      _col(context.l.value, 1),
+                                      _col(context.l.description, 2),
+                                      _col(context.l.defaultTag, 3),
+                                      DataColumn(
+                                          label: Text(''.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
                                     ],
                                     rows: rows.map((r) {
                                       final key = r['key'] as String;
@@ -388,14 +395,14 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                                         DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                                           IconButton(
                                             icon: const Icon(Icons.edit_outlined, size: 20),
-                                            tooltip: 'Edit',
+                                            tooltip: context.l.edit,
                                             onPressed: () =>
                                                 _addOrEdit(existing: r['item'] as Map<String, dynamic>),
                                           ),
                                           IconButton(
                                             icon: Icon(Icons.delete_outline,
                                                 size: 20, color: scheme.error),
-                                            tooltip: 'Delete',
+                                            tooltip: context.l.delete,
                                             onPressed: () => _delete(key),
                                           ),
                                         ])),
@@ -414,8 +421,8 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                     children: [
                       Text(
                         all.isEmpty
-                            ? 'No entries'
-                            : 'Showing ${page * _pageSize + 1}–${page * _pageSize + rows.length} of ${all.length} entries',
+                            ? context.l.noEntries
+                            : context.l.showingCount('${page * _pageSize + 1}', '${page * _pageSize + rows.length}', '${all.length}'),
                         style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                       ),
                       const Spacer(),
@@ -461,7 +468,7 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
-                  child: PageTitle('Organization Settings'),
+                  child: PageTitle(context.l.navOrganizationSettings),
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(pagePad(context), 4, pagePad(context), 0),
@@ -471,9 +478,9 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
                       controller: _tabs,
                       isScrollable: true,
                       tabAlignment: TabAlignment.start,
-                      tabs: const [
-                        Tab(text: 'Organization'),
-                        Tab(text: 'Server Properties'),
+                      tabs: [
+                        Tab(text: context.l.organization),
+                        Tab(text: context.l.serverProperties),
                       ],
                     ),
                   ),
@@ -507,19 +514,20 @@ class _OrganizationPropertiesScreenState extends State<OrganizationPropertiesScr
 
 // ── Organization field editor (name / slug / vatRate) ─────────────────────────
 
-const Map<String, String> _orgFieldLabels = {
-  'name': 'Organization Name',
-  'slug': 'Organization Slug',
-  'currency': 'Currency (ISO code)',
-  'vatRate': 'VAT Rate (%)',
-};
+String _orgFieldLabel(AppLocalizations l, String field) => switch (field) {
+      'name' => l.orgName,
+      'slug' => l.orgSlug,
+      'currency' => l.orgCurrency,
+      'vatRate' => l.orgVat,
+      _ => field,
+    };
 
-const Map<String, String> _orgFieldWarnings = {
-  'slug': 'Changing the slug may break existing resource URLs and pages that '
-      'use this organization\'s path.',
-  'currency': 'Changing currency affects all stores and future orders.',
-  'vatRate': 'Changing tax rate affects all stores and future Odoo pushes.',
-};
+String? _orgFieldWarning(AppLocalizations l, String field) => switch (field) {
+      'slug' => l.warnSlug,
+      'currency' => l.warnCurrency,
+      'vatRate' => l.warnVat,
+      _ => null,
+    };
 
 /// Returns the new value to PATCH (a String for name/slug, a 0-1 decimal
 /// fraction as a String for vatRate), or null if cancelled.
@@ -542,14 +550,14 @@ Future<dynamic> showOrgFieldEditorDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSt) {
         return AlertDialog(
-          title: Text('Edit ${_orgFieldLabels[field] ?? field}'),
+          title: Text(context.l.editNamed(_orgFieldLabel(context.l, field))),
           content: SizedBox(
             width: 360,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_orgFieldWarnings[field] != null) ...[
+                if (_orgFieldWarning(context.l, field) != null) ...[
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
@@ -563,7 +571,7 @@ Future<dynamic> showOrgFieldEditorDialog(
                             size: 18, color: Theme.of(ctx).colorScheme.error),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(_orgFieldWarnings[field]!,
+                          child: Text(_orgFieldWarning(context.l, field)!,
                               style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.error)),
                         ),
                       ],
@@ -580,7 +588,7 @@ Future<dynamic> showOrgFieldEditorDialog(
                   textCapitalization:
                       isCurrency ? TextCapitalization.characters : TextCapitalization.none,
                   decoration: InputDecoration(
-                    labelText: _orgFieldLabels[field] ?? field,
+                    labelText: _orgFieldLabel(context.l, field),
                     suffixText: isVat ? '%' : null,
                     isDense: true,
                     errorText: error,
@@ -590,18 +598,18 @@ Future<dynamic> showOrgFieldEditorDialog(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.cancel)),
             FilledButton(
               onPressed: () {
                 final text = ctrl.text.trim();
                 if (text.isEmpty) {
-                  setSt(() => error = 'Required.');
+                  setSt(() => error = context.l.requiredDot);
                   return;
                 }
                 if (isVat) {
                   final pct = double.tryParse(text);
                   if (pct == null || pct < 0 || pct > 100) {
-                    setSt(() => error = 'Enter a percent between 0 and 100.');
+                    setSt(() => error = context.l.percentBetween);
                     return;
                   }
                   Navigator.pop(ctx, pct / 100);
@@ -611,7 +619,7 @@ Future<dynamic> showOrgFieldEditorDialog(
                   Navigator.pop(ctx, text);
                 }
               },
-              child: const Text('Save'),
+              child: Text(context.l.save),
             ),
           ],
         );
@@ -673,7 +681,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     'device_auto_restart_hours': '0.25–168',
   };
 
-  String? _selectedKnownKey; // null = "Custom key…" chosen (only when creating)
+  String? _selectedKnownKey; // null = context.l.customKey chosen (only when creating)
   bool _customKey = false;
   final _customKeyCtrl = TextEditingController();
   final _valueCtrl = TextEditingController();
@@ -767,9 +775,9 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
               _selectedKnownKey = hits.isEmpty ? null : hits.first['key'].toString();
             }
           }),
-          decoration: const InputDecoration(
-            labelText: 'Key',
-            hintText: 'Search keys, e.g. sync or offline',
+          decoration: InputDecoration(
+            labelText: context.l.key,
+            hintText: context.l.searchKeysHint,
             prefixIcon: Icon(Icons.search, size: 18),
             isDense: true,
           ),
@@ -783,7 +791,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
           ),
           child: matches.isEmpty
               ? Center(
-                  child: Text('No matching keys',
+                  child: Text(context.l.noMatchingKeys,
                       style: TextStyle(fontSize: 12, color: scheme.outline)))
               : ListView.builder(
                   itemCount: matches.length,
@@ -826,10 +834,10 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     if (key == 'default_language') {
       return DropdownButtonFormField<String>(
         value: _dropdownValues['default_language'],
-        decoration: const InputDecoration(labelText: 'Value', isDense: true),
-        items: const [
-          DropdownMenuItem(value: 'ar', child: Text('ar — Arabic')),
-          DropdownMenuItem(value: 'en', child: Text('en — English')),
+        decoration: InputDecoration(labelText: context.l.value, isDense: true),
+        items: [
+          DropdownMenuItem(value: 'ar', child: Text(context.l.langArOption)),
+          DropdownMenuItem(value: 'en', child: Text(context.l.langEnOption)),
         ],
         onChanged: (v) => setState(() => _dropdownValues['default_language'] = v ?? 'ar'),
       );
@@ -837,11 +845,11 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     if (key == 'offline_mode') {
       return DropdownButtonFormField<String>(
         value: _dropdownValues['offline_mode'],
-        decoration: const InputDecoration(labelText: 'Value', isDense: true),
-        items: const [
-          DropdownMenuItem(value: 'off', child: Text('off — online only (default)')),
+        decoration: InputDecoration(labelText: context.l.value, isDense: true),
+        items: [
+          DropdownMenuItem(value: 'off', child: Text(context.l.offlineOff)),
           DropdownMenuItem(value: 'caching', child: Text('caching')),
-          DropdownMenuItem(value: 'full', child: Text('full — sell offline and send orders later')),
+          DropdownMenuItem(value: 'full', child: Text(context.l.offlineFull)),
         ],
         onChanged: (v) => setState(() => _dropdownValues['offline_mode'] = v ?? 'off'),
       );
@@ -849,11 +857,11 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     if (key == 'Log_Level') {
       return DropdownButtonFormField<String>(
         value: _dropdownValues['Log_Level'],
-        decoration: const InputDecoration(labelText: 'Value', isDense: true),
-        items: const [
-          DropdownMenuItem(value: 'Info', child: Text('Info — everything')),
-          DropdownMenuItem(value: 'Warn', child: Text('Warn — warnings and errors (default)')),
-          DropdownMenuItem(value: 'Error', child: Text('Error — errors only')),
+        decoration: InputDecoration(labelText: context.l.value, isDense: true),
+        items: [
+          DropdownMenuItem(value: 'Info', child: Text(context.l.logInfo)),
+          DropdownMenuItem(value: 'Warn', child: Text(context.l.logWarn)),
+          DropdownMenuItem(value: 'Error', child: Text(context.l.logError)),
         ],
         onChanged: (v) => setState(() => _dropdownValues['Log_Level'] = v ?? 'Warn'),
       );
@@ -861,10 +869,10 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     if (key != null && _isBoolKey(key)) {
       return DropdownButtonFormField<String>(
         value: _dropdownValues[key] ?? 'false',
-        decoration: const InputDecoration(labelText: 'Value', isDense: true),
-        items: const [
-          DropdownMenuItem(value: 'true', child: Text('true — Enabled')),
-          DropdownMenuItem(value: 'false', child: Text('false — Disabled')),
+        decoration: InputDecoration(labelText: context.l.value, isDense: true),
+        items: [
+          DropdownMenuItem(value: 'true', child: Text(context.l.trueEnabled)),
+          DropdownMenuItem(value: 'false', child: Text(context.l.falseDisabled)),
         ],
         onChanged: (v) => setState(() => _dropdownValues[key] = v ?? 'false'),
       );
@@ -874,7 +882,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
         controller: _valueCtrl,
         keyboardType: TextInputType.number,
         decoration: InputDecoration(
-          labelText: 'Value',
+          labelText: context.l.value,
           hintText: _intHints[key],
           isDense: true,
         ),
@@ -885,7 +893,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
         controller: _valueCtrl,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Value',
+          labelText: context.l.value,
           hintText: _decimalHints[key],
           isDense: true,
         ),
@@ -893,14 +901,14 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     }
     return TextField(
       controller: _valueCtrl,
-      decoration: const InputDecoration(labelText: 'Value', isDense: true),
+      decoration: InputDecoration(labelText: context.l.value, isDense: true),
     );
   }
 
   void _save() {
     final key = _effectiveKey;
     if (key.isEmpty) {
-      setState(() => _error = 'Key is required.');
+      setState(() => _error = context.l.keyRequired);
       return;
     }
     final known = _known;
@@ -918,7 +926,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
       value = _valueCtrl.text.trim();
     }
     if (value.isEmpty) {
-      setState(() => _error = 'Value is required.');
+      setState(() => _error = context.l.valueRequired);
       return;
     }
     Navigator.pop(context, (key, value));
@@ -930,7 +938,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
     final availableKnown =
         widget.knownKeys.where((k) => !widget.existingKeys.contains(k['key'])).toList();
     return AlertDialog(
-      title: Text(_isEditing ? 'Edit Property' : 'Add Property'),
+      title: Text(_isEditing ? context.l.editProperty : context.l.addProperty),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -939,8 +947,8 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
           children: [
             if (_isEditing)
               InputDecorator(
-                decoration: const InputDecoration(
-                    labelText: 'Key', isDense: true, filled: true),
+                decoration: InputDecoration(
+                    labelText: context.l.key, isDense: true, filled: true),
                 child: Text(widget.editing!['key'].toString()),
               )
             else ...[
@@ -949,8 +957,8 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
               else
                 TextField(
                   controller: _customKeyCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Key', isDense: true),
+                  decoration: InputDecoration(
+                      labelText: context.l.key, isDense: true),
                 ),
               const SizedBox(height: 6),
               Align(
@@ -958,7 +966,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
                 child: TextButton.icon(
                   onPressed: () => setState(() => _customKey = !_customKey),
                   icon: Icon(_customKey ? Icons.list : Icons.edit_outlined, size: 16),
-                  label: Text(_customKey ? 'Choose a known key' : 'Custom key…'),
+                  label: Text(_customKey ? context.l.chooseKnownKey : context.l.customKey),
                 ),
               ),
             ],
@@ -967,7 +975,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
             if (_customKey) ...[
               const SizedBox(height: 8),
               Text(
-                'Custom properties are not validated by the server — you are responsible for the key and value being correct.',
+                context.l.customNotValidated,
                 style: TextStyle(fontSize: 12, color: scheme.outline),
               ),
             ] else if (_known != null) ...[
@@ -978,7 +986,7 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
               if (_known!['constraints'] != null)
                 Text('${_known!['constraints']}', style: TextStyle(fontSize: 12, color: scheme.outline)),
               if (_known!['default'] != null)
-                Text('Default: ${_known!['default']}',
+                Text(context.l.defaultIs('${_known!['default']}'),
                     style: TextStyle(fontSize: 12, color: scheme.outline)),
             ],
             if (_error != null) ...[
@@ -989,8 +997,8 @@ class _PropertyEditorDialogState extends State<_PropertyEditorDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
+        FilledButton(onPressed: _save, child: Text(context.l.save)),
       ],
     );
   }

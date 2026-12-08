@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../widgets/adaptive_shell.dart';
 import '../models/category.dart';
 import '../models/store.dart';
@@ -44,11 +46,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _delete(Category cat) async {
     final token = context.read<AuthState>().token!;
-    final name = (cat.name['en'] ?? cat.name['ar'] ?? '').toString();
+    final name = parseLocalizedName(cat.name, fallback: '');
     final done = await confirmAndDelete(
       context,
-      title: 'Delete category?',
-      message: 'Delete "$name" permanently? This cannot be undone.',
+      title: context.l.deleteCategory,
+      message: context.l.deletePermanently(name),
       action: () => ApiClient().deleteCategory(cat.id, token: token),
     );
     if (done && mounted) _load();
@@ -91,7 +93,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             const SizedBox(height: 16),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _load, child: const Text('Retry')),
+            FilledButton(onPressed: _load, child: Text(context.l.retry)),
           ],
         ),
       );
@@ -102,12 +104,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           children: [
             Icon(Icons.category_outlined, size: 72, color: scheme.outline.withValues(alpha: 0.5)),
             const SizedBox(height: 16),
-            Text('No categories yet', style: TextStyle(color: scheme.outline)),
+            Text(context.l.noCategoriesYet, style: TextStyle(color: scheme.outline)),
             const SizedBox(height: 16),
             if (_canCreate) FilledButton.icon(
               onPressed: _openCreate,
               icon: const Icon(Icons.add),
-              label: const Text('Add category'),
+              label: Text(context.l.addCategory),
             ),
           ],
         ),
@@ -151,14 +153,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: PageTitle('Categories — ${widget.store.name}'),
+                        child: PageTitle(context.l.categoriesFor(widget.store.name)),
                       ),
-                      IconButton(
-                          icon: const Icon(Icons.refresh_outlined),
-                          onPressed: _load),
+                      PageRefresh(onPressed: _load),
                       if (_canCreate) FloatingActionButton.small(
                         onPressed: _openCreate,
-                        tooltip: 'Add category',
+                        tooltip: context.l.addCategory,
                         child: const Icon(Icons.add),
                       ),
                     ],

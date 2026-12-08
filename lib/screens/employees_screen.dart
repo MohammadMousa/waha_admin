@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/role_labels.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -78,14 +80,14 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     showDialog<void>(
       context: context,
       builder: (_) => AccountSessionsDialog(
-        title: 'Sessions — ${e.displayName}',
+        title: context.l.sessionsOf(e.displayName),
         load: (t) => ApiClient().getEmployeeSessions(e.id, t),
         deleteOne: (ref, t) => ApiClient().deleteEmployeeSession(e.id, ref, t),
         deleteMany: (refs, t) => ApiClient().deleteEmployeeSessions(e.id, refs, t),
         signOutAll: (t) => ApiClient().signOutEmployee(e.id, token: t),
-        noStoreText: 'No store',
-        signOutQuestion: 'Sign out "${e.displayName}" everywhere? They will need to enter their PIN again.',
-        disconnectNote: 'That session will be signed out and need the PIN again on its next action.',
+        noStoreText: context.l.noStore,
+        signOutQuestion: context.l.signOutEverywhere(e.displayName),
+        disconnectNote: context.l.sessionSignedOutNote,
       ),
     );
   }
@@ -94,11 +96,11 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out employee?'),
-        content: Text('Sign out "${e.displayName}"? They will need to log in again on their next action.'),
+        title: Text(context.l.signOutEmployeeQ),
+        content: Text(context.l.signOutNamed(e.displayName)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign Out')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.signOutTitle)),
         ],
       ),
     );
@@ -109,7 +111,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
       final n = await ApiClient().signOutEmployee(e.id, token: token);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(n > 0 ? 'Employee signed out.' : 'Employee had no active session.')),
+          SnackBar(content: Text(n > 0 ? context.l.employeeSignedOut : context.l.employeeNoSession)),
         );
       }
     } on ApiException catch (err) {
@@ -121,14 +123,14 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete employee?'),
-        content: Text('Delete "${e.displayName}"? This cannot be undone.'),
+        title: Text(context.l.deleteEmployeeQ),
+        content: Text(context.l.deleteNamedQ(e.displayName)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -161,11 +163,11 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Employees'),
+                      PageTitle(context.l.navEmployees),
                       const Spacer(),
                       FilledButton.icon(
                         icon: const Icon(Icons.person_add_outlined, size: 18),
-                        label: const Text('New Employee'),
+                        label: Text(context.l.newEmployee),
                         onPressed: () => Navigator.of(context)
                             .pushNamed(Routes.employeeEdit, arguments: null)
                             .then((_) => _load()),
@@ -180,10 +182,10 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Text(_error!, style: TextStyle(color: scheme.error)),
                               const SizedBox(height: 16),
-                              FilledButton(onPressed: _load, child: const Text('Retry')),
+                              FilledButton(onPressed: _load, child: Text(context.l.retry)),
                             ]))
                           : _employees == null || _employees!.isEmpty
-                              ? const Center(child: Text('No employees found.'))
+                              ? Center(child: Text(context.l.noEmployees))
                               : RefreshIndicator(
                                   onRefresh: _load,
                                   child: CardGrid(
@@ -254,7 +256,7 @@ class _EmployeeCard extends StatelessWidget {
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text(e.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                     if (!e.enabled) ...[
-                        _Badge('Disabled', Colors.grey),
+                        _Badge(context.l.disabled, Colors.grey),
                     ],
                     if (e.isLocked) ...[
                         _Badge(
@@ -269,7 +271,7 @@ class _EmployeeCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Wrap(spacing: 8, children: [
                     if (e.roleName != null)
-                      Text(e.roleName!, style: TextStyle(fontSize: 12, color: scheme.primary,
+                      Text(roleDisplayName(context.l, e.roleName), style: TextStyle(fontSize: 12, color: scheme.primary,
                           fontWeight: FontWeight.w500)),
                     if (e.storeName != null)
                       Text(e.storeName!, style: TextStyle(fontSize: 12, color: scheme.outline)),
@@ -290,14 +292,14 @@ class _EmployeeCard extends StatelessWidget {
                 if (v == 'delete') onDelete();
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'toggle', child: Text(e.enabled ? 'Disable' : 'Enable')),
-                const PopupMenuItem(value: 'resetPin', child: Text('Reset PIN')),
+                PopupMenuItem(value: 'edit', child: Text(context.l.edit)),
+                PopupMenuItem(value: 'toggle', child: Text(e.enabled ? context.l.disable : context.l.enable)),
+                PopupMenuItem(value: 'resetPin', child: Text(context.l.resetPin)),
                 if (onSessions != null)
-                  const PopupMenuItem(value: 'sessions', child: Text('Sessions')),
-                const PopupMenuItem(value: 'signOut', child: Text('Sign Out')),
-                const PopupMenuItem(value: 'delete',
-                    child: Text('Delete', style: TextStyle(color: Colors.red))),
+                  PopupMenuItem(value: 'sessions', child: Text(context.l.sessions)),
+                PopupMenuItem(value: 'signOut', child: Text(context.l.signOutTitle)),
+                PopupMenuItem(value: 'delete',
+                    child: Text(context.l.delete, style: TextStyle(color: Colors.red))),
               ],
             ),
           ],

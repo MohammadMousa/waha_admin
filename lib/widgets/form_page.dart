@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../services/api_client.dart';
 import 'adaptive_shell.dart';
 
@@ -31,7 +32,7 @@ class FormPageHeader extends StatelessWidget {
   final bool showSave;
   final bool saving;
   final VoidCallback? onSave;
-  final String saveLabel;
+  final String? saveLabel;
 
   const FormPageHeader({
     super.key,
@@ -40,7 +41,7 @@ class FormPageHeader extends StatelessWidget {
     this.showSave = true,
     this.saving = false,
     this.onSave,
-    this.saveLabel = 'Save',
+    this.saveLabel,
   });
 
   @override
@@ -75,7 +76,7 @@ class FormPageHeader extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
-                  : Text(saveLabel),
+                  : Text(saveLabel ?? context.l.save),
             ),
         ],
       ),
@@ -163,8 +164,8 @@ class PersonAvatar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            TextButton(onPressed: busy ? null : onPick, child: Text(has ? 'Change photo' : 'Add photo')),
-            if (has) TextButton(onPressed: busy ? null : onRemove, child: const Text('Remove photo')),
+            TextButton(onPressed: busy ? null : onPick, child: Text(has ? context.l.changePhoto : context.l.addPhoto)),
+            if (has) TextButton(onPressed: busy ? null : onRemove, child: Text(context.l.removePhoto)),
           ],
         ),
       ],

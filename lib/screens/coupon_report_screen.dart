@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/pill_tabs.dart';
+import '../widgets/branch_names.dart';
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
-import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -27,13 +31,9 @@ class CouponReportScreen extends StatefulWidget {
   State<CouponReportScreen> createState() => _CouponReportScreenState();
 }
 
-const _groups = <String, String>{
-  'orders': 'Orders',
-  'employee': 'Employees',
-  'coupon': 'Coupons',
-};
+const _groups = ['orders', 'employee', 'coupon'];
 
-class _CouponReportScreenState extends State<CouponReportScreen> {
+class _CouponReportScreenState extends State<CouponReportScreen> with FollowsBranch {
   static const _pageSize = 20;
   static final _dtFmt = DateFormat('yyyy-MM-dd HH:mm');
   static final _dateFmt = DateFormat('yyyy-MM-dd');
@@ -46,7 +46,6 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
   int? _employeeId;
   int? _couponId;
   DateTimeRange? _range;
-  List<Store> _stores = [];
   List<Employee> _employees = [];
   List<Map<String, dynamic>> _coupons = [];
   List<Map<String, dynamic>> _items = [];
@@ -56,6 +55,14 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
   bool _exporting = false;
   String? _error;
   final _userCtrl = TextEditingController();
+
+  @override
+  void applyBranch(int? id) => _storeId = id;
+
+  @override
+  void reloadForBranch() {
+    _reload();
+  }
 
   @override
   void initState() {
@@ -84,10 +91,6 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
   Future<void> _loadFilters() async {
     final token = context.read<AuthState>().token;
     if (token == null) return;
-    try {
-      final stores = await ApiClient().getStoresForPicker(token);
-      if (mounted) setState(() => _stores = stores);
-    } catch (_) {}
     try {
       final emps = await ApiClient().getEmployees(token);
       if (mounted) setState(() => _employees = emps);
@@ -131,7 +134,7 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
       setState(() { _error = e.message; _loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = 'Could not load the report: $e'; _loading = false; });
+      setState(() { _error = context.l.reportLoadFailed('$e'); _loading = false; });
     }
   }
 
@@ -186,6 +189,7 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchBranches(context);
     if (_error != null) {
       showErrorDialogLater(context, _error!);
       _error = null;
@@ -205,39 +209,42 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Coupon Sales'),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final e in _groups.entries)
-                            ButtonSegment(value: e.key, label: Text(e.value)),
+                      PageTitle(context.l.navCouponSales),
+                      PillTabs<String>(
+                        tabs: [
+                          for (final g in _groups)
+                            (g, switch (g) {
+                              'employee' => context.l.navEmployees,
+                              'coupon' => context.l.navCoupons,
+                              _ => context.l.navOrders,
+                            }),
                         ],
-                        selected: {_groupBy},
-                        onSelectionChanged: (v) {
-                          setState(() { _groupBy = v.first; _sort = null; });
+                        selected: _groupBy,
+                        onSelected: (g) {
+                          setState(() { _groupBy = g; _sort = null; });
                           _reload();
                         },
                       ),
                       const Spacer(),
-                      IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
                       if (context.watch<AuthState>().canExportReports) ...[
                       const SizedBox(width: 8),
                       PopupMenuButton<String>(
                         enabled: !_exporting,
                         onSelected: _export,
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'csv', child: Text('Export as CSV')),
-                          PopupMenuItem(value: 'xlsx', child: Text('Export as Excel (XLSX)')),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'csv', child: Text(context.l.exportAsCsv)),
+                          PopupMenuItem(value: 'xlsx', child: Text(context.l.exportAsXlsx)),
                         ],
                         child: IgnorePointer(
-                          child: OutlinedButton.icon(
+                          child: FilledButton.icon(
                             icon: const Icon(Icons.file_download_outlined, size: 18),
-                            label: const Text('Export'),
+                            label: Text(context.l.export),
                             onPressed: _exporting ? null : () {},
                           ),
                         ),
                       ),
                       ],
+                      PageRefresh(onPressed: _load),
                     ],
                   ),
                 ),
@@ -288,11 +295,11 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
     if (narrow) {
       // Phones: the counters two per row.
       final tiles = [
-        ('Number of orders', fmtCount(_summary['orders']), Icons.grid_view_outlined),
-        ('Sub-total', fmtMoney(_summary['subTotal']), Icons.attach_money),
+        (context.l.numberOfOrders, fmtCount(_summary['orders']), Icons.grid_view_outlined),
+        (context.l.subTotalLower, fmtMoney(_summary['subTotal']), Icons.attach_money),
         ('VAT', fmtMoney(_summary['vat']), Icons.percent),
-        ('Total', fmtMoney(_summary['total']), Icons.payments_outlined),
-        ('Coupon discount', fmtMoney(_summary['discount']), Icons.sell_outlined),
+        (context.l.total, fmtMoney(_summary['total']), Icons.payments_outlined),
+        (context.l.couponDiscount, fmtMoney(_summary['discount']), Icons.sell_outlined),
       ];
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -312,15 +319,15 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
       padding: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 12),
       child: Row(
         children: [
-          card('Number of orders', fmtCount(_summary['orders']), Icons.grid_view_outlined),
+          card(context.l.numberOfOrders, fmtCount(_summary['orders']), Icons.grid_view_outlined),
           const SizedBox(width: 12),
-          card('Sub-total', fmtMoney(_summary['subTotal']), Icons.attach_money),
+          card(context.l.subTotalLower, fmtMoney(_summary['subTotal']), Icons.attach_money),
           const SizedBox(width: 12),
           card('VAT', fmtMoney(_summary['vat']), Icons.percent),
           const SizedBox(width: 12),
-          card('Total', fmtMoney(_summary['total']), Icons.payments_outlined),
+          card(context.l.total, fmtMoney(_summary['total']), Icons.payments_outlined),
           const SizedBox(width: 12),
-          card('Coupon discount', fmtMoney(_summary['discount']), Icons.sell_outlined),
+          card(context.l.couponDiscount, fmtMoney(_summary['discount']), Icons.sell_outlined),
         ],
       ),
     );
@@ -349,23 +356,19 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
             onTap: _pickRange,
             onClear: () { setState(() => _range = null); _reload(); },
           ),
-          pick<int?>('Select Branch', _storeId, [
-            const DropdownMenuItem(value: null, child: Text('Select Branch')),
-            for (final s in _stores) DropdownMenuItem(value: s.id, child: Text(s.label())),
-          ], (v) => _storeId = v),
-          pick<int?>('Select Coupon', _couponId, [
-            const DropdownMenuItem(value: null, child: Text('Select Coupon')),
+          pick<int?>(context.l.selectCoupon, _couponId, [
+            DropdownMenuItem(value: null, child: Text(context.l.selectCoupon)),
             for (final c in _coupons)
               DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['code']?.toString() ?? '')),
           ], (v) => _couponId = v),
-          pick<int?>('Select Employee', _employeeId, [
-            const DropdownMenuItem(value: null, child: Text('Select Employee')),
+          pick<int?>(context.l.selectEmployee, _employeeId, [
+            DropdownMenuItem(value: null, child: Text(context.l.selectEmployee)),
             for (final e in _employees) DropdownMenuItem(value: e.id, child: Text(e.displayName)),
           ], (v) => _employeeId = v),
           if (_groupBy == 'orders')
             WahaSearchField(
               controller: _userCtrl,
-              hintText: 'Search kiosk username',
+              hintText: context.l.searchKioskUser,
               width: 200,
               onSubmitted: _reload,
               onClear: _reload,
@@ -383,37 +386,37 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
     }
 
     String employee(Map<String, dynamic> r) =>
-        r['employeeName']?.toString() ?? (r['employeeId'] == null ? 'No employee' : '—');
+        r['employeeName']?.toString() ?? (r['employeeId'] == null ? context.l.noEmployee : '—');
 
     final money = <_Col>[
-      _Col('Sub total', 'subTotal', (r) => fmtMoney(r['subTotal']), numeric: true),
+      _Col(context.l.subTotalSpaced, 'subTotal', (r) => fmtMoney(r['subTotal']), numeric: true),
       _Col('VAT', 'vat', (r) => fmtMoney(r['vat']), numeric: true),
-      _Col('Total', 'total', (r) => fmtMoney(r['total']), numeric: true),
-      _Col('Discount', 'discount', (r) => fmtMoney(r['discount']), numeric: true),
+      _Col(context.l.total, 'total', (r) => fmtMoney(r['total']), numeric: true),
+      _Col(context.l.discount, 'discount', (r) => fmtMoney(r['discount']), numeric: true),
     ];
     switch (_groupBy) {
       case 'employee':
         return [
-          _Col('Employee', 'employeeName', employee),
-          _Col('Orders', 'orders', (r) => fmtCount(r['orders']), numeric: true),
+          _Col(context.l.employee, 'employeeName', employee),
+          _Col(context.l.navOrders, 'orders', (r) => fmtCount(r['orders']), numeric: true),
           ...money,
         ];
       case 'coupon':
         return [
-          _Col('Coupon code', 'code', (r) => r['code']?.toString() ?? '—'),
-          _Col('Name', null, (r) => r['name']?.toString() ?? '—'),
-          _Col('Employee', 'employeeName', employee),
-          _Col('Orders', 'orders', (r) => fmtCount(r['orders']), numeric: true),
+          _Col(context.l.couponCode, 'code', (r) => r['code']?.toString() ?? '—'),
+          _Col(context.l.name, null, (r) => r['name']?.toString() ?? '—'),
+          _Col(context.l.employee, 'employeeName', employee),
+          _Col(context.l.navOrders, 'orders', (r) => fmtCount(r['orders']), numeric: true),
           ...money,
         ];
       default:
         return [
           _Col('#ID', 'displayId', (r) => '#${r['displayId'] == null ? r['orderId'] : r['displayId']}'),
-          _Col('Branch', null, (r) => r['storeName']?.toString() ?? '—'),
-          _Col('Kiosk', 'username', (r) => r['username']?.toString() ?? '—'),
-          _Col('Date order', 'paidAt', (r) => time(r['paidAt'] ?? r['createdAt'])),
-          _Col('Coupon code', 'code', (r) => r['code']?.toString() ?? '—'),
-          _Col('Employee', 'employeeName', employee),
+          _Col(context.l.branch, null, (r) => branchName(context, r['storeName']?.toString())),
+          _Col(context.l.kiosk, 'username', (r) => r['username']?.toString() ?? '—'),
+          _Col(context.l.orderDate, 'paidAt', (r) => time(r['paidAt'] ?? r['createdAt'])),
+          _Col(context.l.couponCode, 'code', (r) => r['code']?.toString() ?? '—'),
+          _Col(context.l.employee, 'employeeName', employee),
           ...money,
         ];
     }
@@ -425,6 +428,7 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
     final sortKey = _sort ?? (_groupBy == 'orders' ? 'paidAt' : 'total');
     final asc = _sort == null ? false : _asc;
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -432,16 +436,16 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: _items.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No coupon sales for these filters.')))
+          ? Center(child: Padding(padding: EdgeInsets.all(32), child: Text(context.l.noCouponSales)))
           : Column(
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, constraints) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: constraints.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                                                                                     columnSpacing: 20,
                             horizontalMargin: 20,
@@ -450,7 +454,7 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
                               for (final c in cols)
                                 DataColumn(
                                   label: c.sortKey == null
-                                      ? Text(c.label, style: head)
+                                      ? Text(c.label.toUpperCase(), style: head)
                                       : wahaSortableLabel(context, c.label,
                                           active: c.sortKey == sortKey, asc: asc),
                                   numeric: c.numeric,
@@ -459,7 +463,10 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
                             ],
                             rows: [
                               for (final r in _items)
-                                DataRow(cells: [for (final c in cols) DataCell(Text(c.cell(r)))]),
+                                DataRow(cells: [
+                                  for (final c in cols)
+                                    DataCell(Text(c.cell(r), style: c.label == '#ID' ? wahaIdStyle(context) : null))
+                                ]),
                             ],
                           ),
                         ),
@@ -471,7 +478,7 @@ class _CouponReportScreenState extends State<CouponReportScreen> {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      Text('${fmtCount(_total)} rows',
+                      Text(showingText(context, _page, _pageSize, _total),
                           style: TextStyle(fontSize: 12, color: scheme.outline)),
                       const Spacer(),
                       WahaPaginationBar(

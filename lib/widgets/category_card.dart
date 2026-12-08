@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'framed_card.dart';
+import '../l10n/l10n_ext.dart';
 import 'product_image.dart';
 
 /// Compact framed category item: thumbnail, English + Arabic name, edit icon.
@@ -63,7 +64,7 @@ class CategoryCard extends StatelessWidget {
           if (onDelete != null)
             IconButton(
               icon: Icon(Icons.delete_outline, size: 18, color: scheme.error),
-              tooltip: 'Delete',
+              tooltip: context.l.delete,
               visualDensity: VisualDensity.compact,
               onPressed: onDelete,
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'waha_date_picker.dart';
+import '../l10n/l10n_ext.dart';
 
 /// Holds the personal fields of a person's profile (name, phone, email, gender,
 /// birth date, language) and knows which of them changed since they were loaded.
@@ -103,7 +104,7 @@ class _PersonalDetailsFieldsState extends State<PersonalDetailsFields> {
             child: TextField(
               controller: c.firstName,
               maxLength: 100,
-              decoration: deco('First name').copyWith(counterText: ''),
+              decoration: deco(context.l.firstName).copyWith(counterText: ''),
               onChanged: (_) => _changed(),
             ),
           ),
@@ -112,7 +113,7 @@ class _PersonalDetailsFieldsState extends State<PersonalDetailsFields> {
             child: TextField(
               controller: c.lastName,
               maxLength: 100,
-              decoration: deco('Last name').copyWith(counterText: ''),
+              decoration: deco(context.l.lastName).copyWith(counterText: ''),
               onChanged: (_) => _changed(),
             ),
           ),
@@ -121,27 +122,27 @@ class _PersonalDetailsFieldsState extends State<PersonalDetailsFields> {
         TextField(
           controller: c.phone,
           keyboardType: TextInputType.phone,
-          decoration: deco('Phone',
+          decoration: deco(context.l.phone,
               icon: Icons.phone_outlined,
               helper: c.phoneVerified
-                  ? 'Verified'
-                  : 'Not verified. Changing the phone clears verification.'),
+                  ? context.l.verified
+                  : context.l.notVerified),
           onChanged: (_) => _changed(),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: c.email,
           keyboardType: TextInputType.emailAddress,
-          decoration: deco('Email', icon: Icons.email_outlined),
+          decoration: deco(context.l.email, icon: Icons.email_outlined),
           onChanged: (_) => _changed(),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: c.gender,
-          decoration: deco('Gender'),
-          items: const [
-            DropdownMenuItem(value: 'MALE', child: Text('Male')),
-            DropdownMenuItem(value: 'FEMALE', child: Text('Female')),
+          decoration: deco(context.l.gender),
+          items: [
+            DropdownMenuItem(value: 'MALE', child: Text(context.l.male)),
+            DropdownMenuItem(value: 'FEMALE', child: Text(context.l.female)),
           ],
           onChanged: (v) {
             c.gender = v;
@@ -153,7 +154,7 @@ class _PersonalDetailsFieldsState extends State<PersonalDetailsFields> {
           onTap: _pickBirthDate,
           child: InputDecorator(
             isEmpty: c.birthDate == null,
-            decoration: deco('Birth date', icon: Icons.cake_outlined),
+            decoration: deco(context.l.birthDate, icon: Icons.cake_outlined),
             child: Row(children: [
               Expanded(
                 child: Text(c.birthDate == null
@@ -174,10 +175,10 @@ class _PersonalDetailsFieldsState extends State<PersonalDetailsFields> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: c.language,
-          decoration: deco('Language'),
-          items: const [
-            DropdownMenuItem(value: 'ar', child: Text('Arabic')),
-            DropdownMenuItem(value: 'en', child: Text('English')),
+          decoration: deco(context.l.language),
+          items: [
+            DropdownMenuItem(value: 'ar', child: Text(context.l.arabic)),
+            DropdownMenuItem(value: 'en', child: Text(context.l.english)),
           ],
           onChanged: (v) {
             c.language = v;

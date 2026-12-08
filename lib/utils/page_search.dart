@@ -3,14 +3,14 @@
 /// Equal matches keep their menu order.
 List<T> searchPages<T>(List<T> entries, String query,
     {required String Function(T) label, required String Function(T) section}) {
-  final q = query.trim().toLowerCase();
+  final q = _fold(query.trim());
   if (q.isEmpty) return entries;
   int? rank(T e) {
-    final name = label(e).toLowerCase();
+    final name = _fold(label(e));
     if (name == q) return 0;
     if (name.startsWith(q)) return 1;
     if (name.contains(q)) return 2;
-    return section(e).toLowerCase().contains(q) ? 3 : null;
+    return _fold(section(e)).contains(q) ? 3 : null;
   }
 
   return [
@@ -19,3 +19,10 @@ List<T> searchPages<T>(List<T> entries, String query,
         if (rank(e) == r) e,
   ];
 }
+
+/// Ignores case, and the Arabic spellings people type interchangeably.
+String _fold(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي');

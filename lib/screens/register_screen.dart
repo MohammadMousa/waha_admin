@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../widgets/error_dialog.dart';
@@ -27,7 +28,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     if (_username.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Username and password are required.');
+      setState(() => _error = context.l.loginRequired);
       return;
     }
     setState(() { _submitting = true; _error = null; });
@@ -35,7 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       await ApiClient().register(_username.text.trim(), _password.text);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account created successfully.')));
+          SnackBar(content: Text(context.l.accountCreated)));
         Navigator.of(context).pop(true);
       }
     } on ApiException catch (e) {
@@ -55,7 +56,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Register Account')),
+      appBar: AppBar(title: Text(context.l.registerTitle)),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -71,7 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       color: scheme.onPrimaryContainer),
                 ),
                 const SizedBox(height: 16),
-                Text('Create Account',
+                Text(context.l.createAccount,
                     style: Theme.of(context).textTheme.headlineSmall
                         ?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 28),
@@ -89,8 +90,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: _username,
                           textInputAction: TextInputAction.next,
                           autocorrect: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Username',
+                          decoration: InputDecoration(
+                            labelText: context.l.username,
                             prefixIcon: Icon(Icons.person_outline),
                           ),
                         ),
@@ -101,7 +102,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
-                            labelText: 'Password',
+                            labelText: context.l.password,
                             prefixIcon: const Icon(Icons.key_outlined),
                             suffixIcon: IconButton(
                               icon: Icon(_obscurePassword
@@ -121,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           child: _submitting
                               ? const SizedBox(height: 20, width: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text('Create Account',
+                              : Text(context.l.createAccount,
                                   style: TextStyle(fontSize: 16)),
                         ),
                       ],
@@ -131,7 +132,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.accounts),
-                  child: const Text('Back to Accounts'),
+                  child: Text(context.l.backToAccounts),
                 ),
               ],
             ),

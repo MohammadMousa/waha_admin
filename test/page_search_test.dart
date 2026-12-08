@@ -19,4 +19,10 @@ void main() {
     expect(find('catalog'), ['Products', 'Missing Products', 'Categories']);
     expect(find('  ').length, 4);
   });
+
+  test('Arabic is found without the hamza or the dotted ta marbuta', () {
+    List<String> ar(String q) =>
+        searchPages(['الأجهزة', 'الفئات'], q, label: (p) => p, section: (_) => '');
+    expect(ar('اجهزه'), ['الأجهزة']);
+  });
 }

@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
 import '../models/store.dart';
 import '../models/role.dart';
@@ -145,7 +146,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
     if (token == null) return;
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     final result = await showImageSourcePicker(
@@ -161,20 +162,20 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
   Future<void> _save() async {
     final username = _username.text.trim();
     if (username.isEmpty) {
-      setState(() => _error = 'Username is required.');
+      setState(() => _error = context.l.usernameRequired);
       return;
     }
     if (_isCreate && _pinCode.text.trim().length != 6) {
-      setState(() => _error = 'PIN must be exactly 6 digits');
+      setState(() => _error = context.l.pinSixDigits);
       return;
     }
     if (!_isCreate && _pinCode.text.trim().isNotEmpty && _pinCode.text.trim().length != 6) {
-      setState(() => _error = 'PIN must be exactly 6 digits');
+      setState(() => _error = context.l.pinSixDigits);
       return;
     }
     if (_role != null && !_roleListMode && _selectedBranchIds.isEmpty) {
       setState(
-        () => _error = 'At least one branch is required when assigning a role.',
+        () => _error = context.l.branchRequiredForRole,
       );
       return;
     }
@@ -186,7 +187,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
     if (token == null) {
       setState(() {
         _saving = false;
-        _error = 'Not logged in.';
+        _error = context.l.notLoggedIn;
       });
       return;
     }
@@ -241,7 +242,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
         }, token: token);
       }
       if (_isCreate && _pendingRoles.isNotEmpty) {
-        final problem = await givePendingRoles('employees', employeeId, _pendingRoles, token);
+        final problem = await givePendingRoles('employees', employeeId, _pendingRoles, token, context.l);
         if (problem != null && mounted) await showErrorDialog(context, problem);
       }
       // Sync branch assignments (INSERT IGNORE server-side, so re-adding the
@@ -288,7 +289,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
             child: Column(
               children: [
                 FormPageHeader(
-                  title: _isCreate ? 'New Employee' : 'Edit Employee',
+                  title: _isCreate ? context.l.newEmployee : context.l.editEmployee,
                   badge: (!_isCreate && (widget.employee?.isLocked ?? false))
                       ? Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -318,14 +319,14 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                     onRemove: () => setState(() => _avatarResourceId = null),
                                   ),
                                   const SizedBox(height: 24),
-                                  FormSectionLabel('Credentials'),
+                                  FormSectionLabel(context.l.credentials),
                                   const SizedBox(height: 8),
                                   TextField(
                                     controller: _username,
                                     enabled: _isCreate,
                                     autocorrect: false,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Username *',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.usernameStar,
                                       prefixIcon: Icon(Icons.person_outline),
                                     ),
                                   ),
@@ -337,8 +338,8 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                     maxLength: 6,
                                     decoration: InputDecoration(
                                       labelText: _isCreate
-                                          ? 'PIN code *'
-                                          : 'New PIN (leave blank to keep)',
+                                          ? context.l.pinStar
+                                          : context.l.newPinKeep,
                                       counterText: '',
                                       prefixIcon: const Icon(
                                         Icons.pin_outlined,
@@ -358,18 +359,18 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   const SizedBox(height: 20),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: const Text('Enabled'),
+                                    title: Text(context.l.enabled),
                                     subtitle: Text(
                                       _enabled
-                                          ? 'Can sign in to POS'
-                                          : 'Sign-in disabled',
+                                          ? context.l.canSignInPos
+                                          : context.l.signInDisabled,
                                     ),
                                     value: _enabled,
                                     onChanged: (v) =>
                                         setState(() => _enabled = v),
                                   ),
                                   const Divider(height: 32),
-                                  FormSectionLabel('Role & Branches'),
+                                  FormSectionLabel(context.l.roleAndBranches),
                                   const SizedBox(height: 12),
                                   if (_roleListMode)
                                     PersonRolesSection(
@@ -379,14 +380,14 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   else
                                   DropdownButtonFormField<String?>(
                                     value: _role,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Role',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.role,
                                       prefixIcon: Icon(Icons.badge_outlined),
                                     ),
                                     items: [
-                                      const DropdownMenuItem<String?>(
+                                      DropdownMenuItem<String?>(
                                         value: null,
-                                        child: Text('No role assigned'),
+                                        child: Text(context.l.noRoleAssigned),
                                       ),
                                       ..._kAssignablePosRoles.map(
                                         (r) => DropdownMenuItem(
@@ -399,7 +400,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    'Branches',
+                                    context.l.branches,
                                     style: TextStyle(
                                       fontSize: 13,
                                       color: scheme.onSurfaceVariant,
@@ -431,34 +432,34 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                     ],
                                   ),
                                   const Divider(height: 32),
-                                  FormSectionLabel('Personal Info'),
+                                  FormSectionLabel(context.l.personalInfo),
                                   const SizedBox(height: 12),
                                   Row(children: [
                                     Expanded(
                                       child: TextField(
                                         controller: _firstName,
-                                        decoration: const InputDecoration(labelText: 'First name'),
+                                        decoration: InputDecoration(labelText: context.l.firstName),
                                       ),
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: TextField(
                                         controller: _lastName,
-                                        decoration: const InputDecoration(labelText: 'Last name'),
+                                        decoration: InputDecoration(labelText: context.l.lastName),
                                       ),
                                     ),
                                   ]),
                                   const SizedBox(height: 12),
                                   DropdownButtonFormField<String?>(
                                     value: _gender,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Gender',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.gender,
                                       prefixIcon: Icon(Icons.wc_outlined),
                                     ),
                                     items: [
-                                      const DropdownMenuItem<String?>(
+                                      DropdownMenuItem<String?>(
                                         value: null,
-                                        child: Text('Not specified'),
+                                        child: Text(context.l.notSpecified),
                                       ),
                                       ..._kGenders.map(
                                         (g) => DropdownMenuItem(
@@ -474,7 +475,7 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   _DateField(
-                                    label: 'Birth date',
+                                    label: context.l.birthDate,
                                     value: _birthDate,
                                     onTap: _pickBirthDate,
                                   ),
@@ -482,8 +483,8 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   TextField(
                                     controller: _email,
                                     keyboardType: TextInputType.emailAddress,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Email',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.email,
                                       prefixIcon: Icon(Icons.email_outlined),
                                     ),
                                   ),
@@ -491,14 +492,14 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                   TextField(
                                     controller: _phone,
                                     keyboardType: TextInputType.phone,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Phone',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.phone,
                                       prefixIcon: Icon(Icons.phone_outlined),
                                     ),
                                   ),
                                   const SizedBox(height: 12),
                                   _DateField(
-                                    label: 'Employee since',
+                                    label: context.l.employeeSince,
                                     value: _hiredAt,
                                     onTap: _pickHiredAt,
                                   ),
@@ -507,8 +508,8 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                     controller: _address,
                                     minLines: 2,
                                     maxLines: 4,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Address',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.address,
                                       prefixIcon: Icon(
                                         Icons.location_on_outlined,
                                       ),
@@ -519,8 +520,8 @@ class _EmployeeEditScreenState extends State<EmployeeEditScreen> {
                                     controller: _notes,
                                     minLines: 2,
                                     maxLines: 4,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Notes',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.notes,
                                       prefixIcon: Icon(Icons.notes_outlined),
                                     ),
                                   ),
@@ -557,7 +558,7 @@ class _AddBranchButton extends StatelessWidget {
           .toList(),
       child: Chip(
         avatar: Icon(Icons.add, size: 18, color: scheme.primary),
-        label: const Text('Add branch'),
+        label: Text(context.l.addBranch),
         backgroundColor: scheme.surfaceContainerHighest,
       ),
     );
@@ -585,7 +586,7 @@ class _DateField extends StatelessWidget {
           labelText: label,
           prefixIcon: const Icon(Icons.calendar_today_outlined),
         ),
-        child: Text(value != null ? _fmt.format(value!) : 'Not set'),
+        child: Text(value != null ? _fmt.format(value!) : context.l.notSet),
       ),
     );
   }

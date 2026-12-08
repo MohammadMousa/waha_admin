@@ -45,6 +45,17 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // The signed-in organization's name, for those allowed to read it.
+  String? _organizationName;
+  bool _organizationNameLoaded = false;
+  String? get organizationName => _organizationName;
+  bool get organizationNameLoaded => _organizationNameLoaded;
+  void setOrganizationName(String? name) {
+    _organizationName = (name == null || name.isEmpty) ? null : name;
+    _organizationNameLoaded = true;
+    notifyListeners();
+  }
+
   bool get isSuperAdmin => hasPermission('MANAGE_SYSTEM');
 
   // Permissions split out of broader ones on newer servers. A server that
@@ -184,6 +195,8 @@ class AuthState extends ChangeNotifier {
       _appName = appName;
       (await SharedPreferences.getInstance()).setString('admin_app_name', appName);
     }
+    _organizationName = null;
+    _organizationNameLoaded = false;
     _token = token;
     _username = username;
     _roleName = roleName ?? _inferRoleName(permissions);
@@ -247,6 +260,8 @@ class AuthState extends ChangeNotifier {
     _organizations = const [];
     _avatarResourceId = null;
     _avatarLoaded = false;
+    _organizationName = null;
+    _organizationNameLoaded = false;
     _clearActing();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('admin_token');

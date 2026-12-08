@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -109,7 +110,7 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
         // Opened straight from the sidebar: nothing to go back to, so stay.
         setState(() => _saving = false);
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Saved')));
+            .showSnackBar(SnackBar(content: Text(context.l.saved)));
       }
     } catch (e) {
       if (!mounted) return;
@@ -155,7 +156,7 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            PageTitle('Receipt Info'),
+                            PageTitle(context.l.navReceiptInfo),
                             Text(widget.store.label(),
                                 style: TextStyle(fontSize: 13, color: scheme.outline)),
                           ],
@@ -163,7 +164,7 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
                       ),
                       OutlinedButton(
                         onPressed: _saving ? null : _cancel,
-                        child: const Text('Cancel'),
+                        child: Text(context.l.cancel),
                       ),
                       const SizedBox(width: 10),
                       FilledButton(
@@ -171,7 +172,7 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
                         child: _saving
                             ? const SizedBox(width: 18, height: 18,
                                 child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text('Save'),
+                            : Text(context.l.save),
                       ),
                     ],
                   ),
@@ -211,27 +212,27 @@ class _ReceiptInfoEditScreenState extends State<ReceiptInfoEditScreen> {
                               ),
                             ),
                             const SizedBox(height: 28),
-                            _Section('Store Name'),
+                            _Section(context.l.storeName),
                             const SizedBox(height: 8),
-                            _Field(ctrl: _nameArCtrl, label: 'Arabic', rtl: true),
+                            _Field(ctrl: _nameArCtrl, label: context.l.arabic, rtl: true),
                             const SizedBox(height: 10),
-                            _Field(ctrl: _nameEnCtrl, label: 'English'),
+                            _Field(ctrl: _nameEnCtrl, label: context.l.english),
                             const SizedBox(height: 20),
-                            _Section('Address'),
+                            _Section(context.l.address),
                             const SizedBox(height: 8),
-                            _Field(ctrl: _addressCtrl, label: 'Address text', maxLines: 3),
+                            _Field(ctrl: _addressCtrl, label: context.l.addressText, maxLines: 3),
                             const SizedBox(height: 20),
-                            _Section('VAT & CR Numbers'),
+                            _Section(context.l.vatCrNumbers),
                             const SizedBox(height: 8),
-                            _Field(ctrl: _vatCtrl, label: 'VAT number'),
+                            _Field(ctrl: _vatCtrl, label: context.l.vatNumber),
                             const SizedBox(height: 10),
-                            _Field(ctrl: _crCtrl, label: 'CR number'),
+                            _Field(ctrl: _crCtrl, label: context.l.crNumber),
                             const SizedBox(height: 20),
-                            _Section('Invoice Titles'),
+                            _Section(context.l.invoiceTitles),
                             const SizedBox(height: 8),
-                            _Field(ctrl: _unpaidTitleCtrl, label: 'Unpaid invoice title'),
+                            _Field(ctrl: _unpaidTitleCtrl, label: context.l.unpaidTitle),
                             const SizedBox(height: 10),
-                            _Field(ctrl: _paidTitleCtrl, label: 'Paid invoice title'),
+                            _Field(ctrl: _paidTitleCtrl, label: context.l.paidTitle),
 
                             const SizedBox(height: 32),
                           ],

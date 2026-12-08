@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_ext.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Display settings for the Products grid, kept in local prefs (never any
@@ -52,33 +53,33 @@ Future<ProductViewSettings?> showProductViewSettingsDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSt) => AlertDialog(
-        title: const Text('Products display'),
+        title: Text(context.l.productsDisplay),
         content: SizedBox(
           width: 360,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Product font size: ${name.round()}'),
+              Text(context.l.fontSizeProduct('${name.round()}')),
               Slider(
                 value: name, min: 10, max: 28, divisions: 18,
                 onChanged: (v) => setSt(() => name = v),
               ),
-              Text('Price font size: ${price.round()}'),
+              Text(context.l.fontSizePrice('${price.round()}')),
               Slider(
                 value: price, min: 10, max: 28, divisions: 18,
                 onChanged: (v) => setSt(() => price = v),
               ),
-              Text('Image size: ${image.round()}%'),
+              Text(context.l.imageSize('${image.round()}')),
               Slider(
                 value: image, min: 50, max: 130, divisions: 8,
                 label: '${image.round()}%',
                 onChanged: (v) => setSt(() => image = v),
               ),
-              Text('Columns: ${cols == 0 ? 'Auto' : cols}'),
+              Text(context.l.columnsValue(cols == 0 ? context.l.auto : '$cols')),
               Slider(
                 value: cols.toDouble(), min: 0, max: 12, divisions: 12,
-                label: cols == 0 ? 'Auto' : '$cols',
+                label: cols == 0 ? context.l.auto : '$cols',
                 onChanged: (v) => setSt(() => cols = v.round()),
               ),
             ],
@@ -87,14 +88,14 @@ Future<ProductViewSettings?> showProductViewSettingsDialog(
         actions: [
           TextButton(
             onPressed: () => setSt(() { name = 12; price = 11; cols = 0; image = 90; }),
-            child: const Text('Reset'),
+            child: Text(context.l.reset),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.cancel)),
           FilledButton(
             onPressed: () => Navigator.pop(ctx,
                 ProductViewSettings(
                     nameSize: name, priceSize: price, columns: cols, imagePercent: image.round())),
-            child: const Text('Save'),
+            child: Text(context.l.save),
           ),
         ],
       ),

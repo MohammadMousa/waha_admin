@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
-import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -37,7 +39,7 @@ typedef InventoryOperationsFetcher = Future<Map<String, dynamic>> Function(
 /// docs/inventory.md — one screen driven by which endpoint/route/title it's
 /// given, instead of two near-duplicate files.
 class InventoryOperationsScreen extends StatefulWidget {
-  final String title;
+  final String Function(AppLocalizations) title;
   final String route;
   final String exportFilePrefix;
   final InventoryOperationsFetcher fetcher;
@@ -54,7 +56,7 @@ class InventoryOperationsScreen extends StatefulWidget {
   State<InventoryOperationsScreen> createState() => _InventoryOperationsScreenState();
 }
 
-class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
+class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> with FollowsBranch {
   // Filters
   int? _branchId;
   int? _productId;
@@ -67,14 +69,8 @@ class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
   bool _sortAsc = false;
 
   // Lookups
-  List<Map<String, dynamic>> _branches = [];
   List<Employee> _employees = [];
   Map<int, Employee> _employeesById = {};
-  // `getReportStores` (used for `_branches`, above) returns only `{id, name}`
-  // — no display name — so branch labels are resolved through this map,
-  // built from `getAdminStores` (the same endpoint the Stores admin screen
-  // uses), keyed by store id.
-  Map<int, Store> _storesById = {};
 
   // Data
   List<Map<String, dynamic>> _items = [];
@@ -87,8 +83,17 @@ class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
   String? _error;
 
   static final _dateFmt = DateFormat('yyyy-MM-dd');
-  static final _dispFmt = DateFormat('MMM d, yyyy');
+  static final _dispFmt = DateFormat('yyyy-MM-dd');
   static final _dtFmt = DateFormat('yyyy-MM-dd HH:mm');
+
+  @override
+  void applyBranch(int? id) => _branchId = id;
+
+  @override
+  void reloadForBranch() {
+    setState(() => _page = 0);
+    _load();
+  }
 
   @override
   void initState() {
@@ -102,7 +107,6 @@ class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
     if (oldWidget.route != widget.route) {
       // Navigating between the Transfers/Returns nav items reuses this
       // widget type — reset filters/paging and refetch for the new route.
-      _branchId = null;
       _productId = null;
       _employeeId = null;
       _dateRange = null;
@@ -116,16 +120,12 @@ class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
     if (token == null) { _redirectLogin(); return; }
     try {
       final results = await Future.wait([
-        ApiClient().getReportStores(token),
         ApiClient().getEmployees(token),
-        ApiClient().getStoresForPicker(token),
       ]);
       if (!mounted) return;
       setState(() {
-        _branches = (results[0] as List).cast<Map<String, dynamic>>();
-        _employees = (results[1] as List).cast<Employee>();
+        _employees = (results[0] as List).cast<Employee>();
         _employeesById = {for (final e in _employees) e.id: e};
-        _storesById = {for (final s in (results[2] as List<Store>)) s.id: s};
       });
       await _load();
     } on ApiException catch (e) {
@@ -168,12 +168,6 @@ class _InventoryOperationsScreenState extends State<InventoryOperationsScreen> {
   void _redirectLogin() {
     context.read<AuthState>().logout();
     Navigator.of(context).pushReplacementNamed(Routes.login);
-  }
-
-  String _branchLabel(Map<String, dynamic> s) {
-    final id = (s['id'] as num?)?.toInt();
-    final displayName = _storesById[id]?.displayName;
-    return displayName?['en'] ?? displayName?['ar'] ?? s['name']?.toString() ?? '';
   }
 
   String _employeeLabel(Employee e) {
@@ -336,7 +330,7 @@ _buildFilters(scheme),
           children: [
             Text(_error!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _load, child: const Text('Retry')),
+            FilledButton(onPressed: _load, child: Text(context.l.retry)),
           ],
         ),
       );
@@ -345,7 +339,7 @@ _buildFilters(scheme),
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle(widget.title),
+            PageTitle(widget.title(context.l)),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -358,13 +352,12 @@ _buildFilters(scheme),
                   ? const SizedBox(width: 14, height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Export CSV'),
+              label: Text(context.l.exportCsv),
               onPressed: _exporting ? null : _exportCsv,
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
             ),
-            const SizedBox(width: 8),
             ],
-            IconButton(icon: const Icon(Icons.refresh_outlined), tooltip: 'Refresh', onPressed: _load),
+            PageRefresh(onPressed: _load),
           ],
         ),
       );
@@ -378,22 +371,10 @@ _buildFilters(scheme),
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           WahaFilterDropdown<int?>(
-            value: _branchId,
-            hint: 'Select Branch',
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Select Branch')),
-              ..._branches.map((s) => DropdownMenuItem(
-                    value: (s['id'] as num).toInt(),
-                    child: Text(_branchLabel(s)),
-                  )),
-            ],
-            onChanged: (v) { setState(() { _branchId = v; _page = 0; }); _load(); },
-          ),
-          WahaFilterDropdown<int?>(
             value: _employeeId,
-            hint: 'Select Employee',
+            hint: context.l.selectEmployee,
             items: [
-              const DropdownMenuItem(value: null, child: Text('Select Employee')),
+              DropdownMenuItem(value: null, child: Text(context.l.selectEmployee)),
               ..._employees.map((e) => DropdownMenuItem(value: e.id, child: Text(_employeeLabel(e)))),
             ],
             onChanged: (v) { setState(() { _employeeId = v; _page = 0; }); _load(); },
@@ -411,7 +392,7 @@ _buildFilters(scheme),
                   const SizedBox(width: 8),
                   Text(
                     _dateRange == null
-                        ? 'Select date range'
+                        ? context.l.selectDateRange
                         : '${_dispFmt.format(_dateRange!.start)}  –  ${_dispFmt.format(_dateRange!.end)}',
                     style: const TextStyle(fontSize: 13),
                   ),
@@ -420,7 +401,7 @@ _buildFilters(scheme),
             ),
           ),
           ProductSearchField(
-            hintText: 'Search product…',
+            hintText: context.l.searchProduct,
             onSearch: (query) async {
               final token = context.read<AuthState>().token;
               if (token == null) return [];
@@ -451,7 +432,7 @@ _buildFilters(scheme),
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(label.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(width: 3),
           Icon(
             isActive ? (_sortAsc ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more,
@@ -467,9 +448,11 @@ _buildFilters(scheme),
   Widget _buildTableArea(ColorScheme scheme) {
     final from = _page * _pageSize + 1;
     final to = ((_page + 1) * _pageSize).clamp(0, _totalCount);
-    final cols = ['Visit ID', 'Date', 'Branch', 'Product', 'Quantity', 'Employee'];
+    final l = context.l;
+    final cols = [l.visitId, l.date, l.branch, l.product, l.quantity, l.employee];
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 16, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -482,11 +465,11 @@ _buildFilters(scheme),
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: LayoutBuilder(
-              builder: (_, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              builder: (_, constraints) => HScroll(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
                   child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
                       columnSpacing: 18,
                       horizontalMargin: 20,
@@ -501,7 +484,7 @@ _buildFilters(scheme),
                         return DataRow(cells: [
                           DataCell(Text('${row['visit_id'] ?? '—'}')),
                           DataCell(Text(dt)),
-                          DataCell(SizedBox(width: 140, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis))),
+                          DataCell(Tooltip(message: _rowBranchName(row), child: SizedBox(width: 210, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis)))),
                           DataCell(SizedBox(width: 160, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
                           DataCell(Center(child: Text(fmtCount(row['quantity'])))),
                           DataCell(Text(_rowEmployeeName(row))),
@@ -519,7 +502,7 @@ _buildFilters(scheme),
             child: adaptiveRow(context,
               children: [
                 Text(
-                  _totalCount == 0 ? 'No entries' : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_totalCount)} entries',
+                  _totalCount == 0 ? context.l.noEntries : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),

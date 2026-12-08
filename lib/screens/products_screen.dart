@@ -7,6 +7,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/waha_pagination_bar.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/category.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -84,8 +86,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         await _showImportPreview(file.name, done, left);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Import done: ${fmtCount(done['created'])} created, '
-                '${fmtCount(done['updated'])} updated.')));
+            content: Text(context.l.importDone(fmtCount(done['created']), fmtCount(done['updated'])))));
       }
       await _loadPage(0);
     } on ApiException catch (e) {
@@ -103,18 +104,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(errors.isEmpty ? 'Import $name' : 'Import has errors'),
+        title: Text(errors.isEmpty ? context.l.importName(name) : context.l.importHasErrors),
         content: SizedBox(
           width: 520,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${fmtCount(r['created'])} to create, ${fmtCount(r['updated'])} to update, '
-                  '${fmtCount(r['unchanged'])} unchanged.'),
+              Text(context.l.importPlan(fmtCount(r['created']), fmtCount(r['updated']), fmtCount(r['unchanged']))),
               if (errors.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('${errors.length} error(s). Nothing was imported.',
+                Text(context.l.importErrors('${errors.length}'),
                     style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
                 const SizedBox(height: 8),
                 ConstrainedBox(
@@ -126,7 +126,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         for (final e in errors)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
-                            child: Text('Row ${e['row']}${e['field'] != null ? ' · ${e['field']}' : ''}: ${e['message']}'),
+                            child: Text('${context.l.rowLabel('${e['row']}')}${e['field'] != null ? ' · ${e['field']}' : ''}: ${e['message']}'),
                           ),
                       ],
                     ),
@@ -139,9 +139,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(errors.isEmpty ? 'Cancel' : 'Close')),
+              child: Text(errors.isEmpty ? context.l.cancel : context.l.close)),
           if (errors.isEmpty)
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.import)),
         ],
       ),
     );
@@ -162,6 +162,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   List<Map<String, dynamic>> _products = [];
   int _page = 0;
+  static const _pageSize = 24;
   bool _hasMore = false;
 
   bool _loading = true;
@@ -222,6 +223,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _categories = cats;
         _products   = (data['products'] as List? ?? []).cast<Map<String, dynamic>>();
         _hasMore    = data['hasMore'] == true;
+        _totalCount = (data['totalCount'] as num?)?.toInt();
         _stores     = stores;
         _loading    = false;
       });
@@ -240,14 +242,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (!_legacyList) {
       try {
         return await ApiClient().getAdminProductList(token,
-            search: q, categoryId: _selectedCategory?.id, active: _activeFilter, publicListed: _publicFilter, page: page, size: 24);
+            search: q, categoryId: _selectedCategory?.id, active: _activeFilter, publicListed: _publicFilter, page: page, size: _pageSize);
       } on ApiException catch (e) {
         if (e.statusCode != 404 && e.statusCode != 405) rethrow;
         _legacyList = true;
       }
     }
     final data = await ApiClient().getProducts(
-        storeId: _kRootStoreId, categoryId: _selectedCategory?.id, page: page, size: 24, token: token);
+        storeId: _kRootStoreId, categoryId: _selectedCategory?.id, page: page, size: _pageSize, token: token);
     var items = (data['products'] as List? ?? []).cast<Map<String, dynamic>>();
     if (_activeFilter != null) items = items.where((p) => p['active'] == _activeFilter).toList();
     if (q.isNotEmpty) {
@@ -312,8 +314,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final name = parseLocalizedName(p['name'], fallback: '');
     final done = await confirmAndDelete(
       context,
-      title: 'Delete product?',
-      message: 'Delete "$name" permanently? This cannot be undone.',
+      title: context.l.deleteProduct,
+      message: context.l.deletePermanently(name),
       action: () => ApiClient().deleteProduct((p['id'] as num).toInt(), token),
     );
     if (done && mounted) _loadPage(_page);
@@ -349,7 +351,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void _openCreate() {
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     Navigator.of(context)
@@ -363,7 +365,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void _openEdit(Map<String, dynamic> p) {
     final orgSlug = _orgSlug;
     if (orgSlug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     Navigator.of(context)
@@ -409,7 +411,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         children: [
           adaptiveRow(context,
             children: [
-              PageTitle('Products'),
+              PageTitle(context.l.navProducts),
               const Spacer(),
               if (_loadingProducts)
                 const SizedBox(
@@ -419,22 +421,22 @@ class _ProductsScreenState extends State<ProductsScreen> {
               const SizedBox(width: 12),
               IconButton(
                 icon: const Icon(Icons.tune),
-                tooltip: 'Display settings',
+                tooltip: context.l.displaySettings,
                 onPressed: _openViewSettings,
               ),
               const SizedBox(width: 4),
               PopupMenuButton<String>(
-                tooltip: 'Export products',
+                tooltip: context.l.exportProducts,
                 enabled: !_transferring,
                 onSelected: _export,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'csv', child: Text('Export as CSV')),
-                  PopupMenuItem(value: 'xlsx', child: Text('Export as Excel (XLSX)')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'csv', child: Text(context.l.exportAsCsv)),
+                  PopupMenuItem(value: 'xlsx', child: Text(context.l.exportAsXlsx)),
                 ],
                 child: IgnorePointer(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.file_download_outlined, size: 18),
-                    label: const Text('Export'),
+                    label: Text(context.l.export),
                     onPressed: _transferring ? null : () {},
                   ),
                 ),
@@ -442,13 +444,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.file_upload_outlined, size: 18),
-                label: const Text('Import'),
+                label: Text(context.l.import),
                 onPressed: _transferring ? null : _import,
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('New Product'),
+                label: Text(context.l.newProduct),
                 onPressed: _openCreate,
               ),
             ],
@@ -463,11 +465,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               if (_categories.isNotEmpty)
                 WahaFilterDropdown<Category?>(
                   value: _selectedCategory,
-                  hint: 'Select Category',
+                  hint: context.l.selectCategory,
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Select Category')),
+                    DropdownMenuItem(value: null, child: Text(context.l.selectCategory)),
                     ..._categories.map((c) {
-                      final name = (c.name['en'] ?? c.name['ar'] ?? '').toString();
+                      final name = parseLocalizedName(c.name, fallback: '');
                       return DropdownMenuItem(value: c, child: Text(name));
                     }),
                   ],
@@ -479,11 +481,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               // Status filter
               WahaFilterDropdown<bool?>(
                 value: _activeFilter,
-                hint: 'Select Status',
-                items: const [
-                  DropdownMenuItem(value: null, child: Text('Select Status')),
-                  DropdownMenuItem(value: true, child: Text('Enabled')),
-                  DropdownMenuItem(value: false, child: Text('Disabled')),
+                hint: context.l.selectStatus,
+                items: [
+                  DropdownMenuItem(value: null, child: Text(context.l.selectStatus)),
+                  DropdownMenuItem(value: true, child: Text(context.l.enabled)),
+                  DropdownMenuItem(value: false, child: Text(context.l.disabled)),
                 ],
                 onChanged: (v) {
                   setState(() => _activeFilter = v);
@@ -492,11 +494,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               WahaFilterDropdown<bool?>(
                 value: _publicFilter,
-                hint: 'Select Visibility',
-                items: const [
-                  DropdownMenuItem(value: null, child: Text('Select Visibility')),
-                  DropdownMenuItem(value: true, child: Text('Public')),
-                  DropdownMenuItem(value: false, child: Text('Not public')),
+                hint: context.l.selectVisibility,
+                items: [
+                  DropdownMenuItem(value: null, child: Text(context.l.selectVisibility)),
+                  DropdownMenuItem(value: true, child: Text(context.l.public)),
+                  DropdownMenuItem(value: false, child: Text(context.l.notPublic)),
                 ],
                 onChanged: (v) {
                   setState(() => _publicFilter = v);
@@ -506,7 +508,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               // Search
               WahaSearchField(
                 controller: _searchCtrl,
-                hintText: 'Search by name or scan a barcode',
+                hintText: context.l.scanOrSearch,
                 width: 300,
                 icon: Icons.qr_code_scanner,
                 onSubmitted: _submitSearch,
@@ -518,12 +520,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
               if (_hasFilters)
                 TextButton.icon(
                   icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                  label: const Text('Clear filters'),
+                  label: Text(context.l.clearFilters),
                   onPressed: _clearFilters,
                 ),
               if (_totalCount != null)
                 Text(
-                  '${fmtCount(_totalCount)} product${_totalCount == 1 ? '' : 's'}${_hasFilters ? ' match' : ''}',
+                  _hasFilters
+                      ? context.l.productsMatching(fmtCount(_totalCount))
+                      : context.l.productsCount(fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
             ],
@@ -540,11 +544,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(_error!, style: TextStyle(color: scheme.error)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: () => _loadPage(_page), child: const Text('Retry')),
+        FilledButton(onPressed: () => _loadPage(_page), child: Text(context.l.retry)),
       ]));
     }
     if (!_loadingProducts && _products.isEmpty) {
-      return Center(child: Text('No products found',
+      return Center(child: Text(context.l.noProductsFound,
           style: TextStyle(color: scheme.outline)));
     }
 
@@ -556,8 +560,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
           : (avail / (210 + gap)).ceil().clamp(1, 20);
       final itemW = (avail - gap * (cols - 1)) / cols;
       // image square-ish, then room for 2 name lines + price + category + badge
-      final textH = _view.nameSize * 1.3 * 2 + _view.priceSize * 1.4 + 10 * 1.4 + 4 + 20 + 16;
-      return GridView.builder(
+      final textH = _nameHeight(_view) + _view.priceSize * 1.6 + 10 * 1.6 + 4 + 20 + 16;
+      // One note for all cards: the list shows prices with VAT unless the
+      // organization turned that off, in which case they differ.
+      final priced = _products.where((p) => p['priceWithVat'] != null);
+      final note = priced.isEmpty
+          ? null
+          : priced.any((p) => p['price'] != p['priceWithVat'])
+              ? context.l.allPricesExclVat
+              : context.l.allPricesInclVat;
+      final grid = GridView.builder(
         controller: _scrollCtrl,
         padding: const EdgeInsets.all(pad),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -574,7 +586,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ? null
               : _categories
                   .where((c) => c.id == catId)
-                  .map((c) => (c.name['en'] ?? c.name['ar'] ?? '').toString())
+                  .map((c) => parseLocalizedName(c.name, fallback: ''))
                   .firstOrNull;
           return _ProductCard(
             product: p,
@@ -588,27 +600,57 @@ class _ProductsScreenState extends State<ProductsScreen> {
           );
         },
       );
+      if (note == null) return grid;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(pad, 10, pad, 0),
+            child: Text(note,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          ),
+          Expanded(child: grid),
+        ],
+      );
     });
   }
 
   Widget _buildPagination(ColorScheme scheme) {
+    final total = _totalCount;
+    if (total != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: adaptiveRow(context, children: [
+          Text(showingText(context, _page, _pageSize, total),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+          const Spacer(),
+          WahaPaginationBar(
+            page: _page,
+            totalCount: total,
+            pageSize: _pageSize,
+            onPage: (p) { if (!_loadingProducts) _loadPage(p); },
+          ),
+        ]),
+      );
+    }
+    // An older server sends no total: step through the pages instead.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
       child: Row(
         children: [
-          Text('Page ${_page + 1}',
+          Text(context.l.pageNumber('${_page + 1}'),
               style: TextStyle(color: scheme.outline, fontSize: 13)),
           const Spacer(),
           TextButton(
             onPressed:
                 _page > 0 && !_loadingProducts ? () => _loadPage(_page - 1) : null,
-            child: const Text('← Previous'),
+            child: Text(context.l.previousPage),
           ),
           const SizedBox(width: 8),
           TextButton(
             onPressed:
                 _hasMore && !_loadingProducts ? () => _loadPage(_page + 1) : null,
-            child: const Text('Next →'),
+            child: Text(context.l.nextPage),
           ),
         ],
       ),
@@ -617,6 +659,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
 }
 
 // ── Product card ──────────────────────────────────────────────────────────────
+
+/// Two lines of the name, or the height of the buttons beside it if taller.
+double _nameHeight(ProductViewSettings view) =>
+    view.nameSize * 1.3 * 2 > 28 ? view.nameSize * 1.3 * 2 : 28;
 
 class _ProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
@@ -644,8 +690,8 @@ class _ProductCard extends StatelessWidget {
     final imageId = product['imageResourceId'] as int?;
 
     final (statusBg, statusFg, statusLabel) = active
-        ? (Colors.green.shade50, Colors.green.shade700, 'Enabled')
-        : (Colors.red.shade50, Colors.red.shade700, 'Disabled');
+        ? (Colors.green.shade50, Colors.green.shade700, context.l.enabled)
+        : (Colors.red.shade50, Colors.red.shade700, context.l.disabled);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
@@ -676,7 +722,9 @@ class _ProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                SizedBox(
+                  height: _nameHeight(view),
+                  child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
@@ -690,7 +738,7 @@ class _ProductCard extends StatelessWidget {
                     ),
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 16),
-                      tooltip: 'Edit',
+                      tooltip: context.l.edit,
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints:
@@ -700,7 +748,7 @@ class _ProductCard extends StatelessWidget {
                     if (onDelete != null)
                       IconButton(
                         icon: Icon(Icons.delete_outline, size: 16, color: scheme.error),
-                        tooltip: 'Delete',
+                        tooltip: context.l.delete,
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints:
@@ -709,43 +757,26 @@ class _ProductCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (price != null)
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(fmtCurrency(price),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: view.priceSize,
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                      // The list shows the price with VAT unless the organization
-                      // turned that off, in which case it differs from priceWithVat.
-                      if (product['priceWithVat'] != null) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            (price as num) == (product['priceWithVat'] as num)
-                                ? 'incl. VAT'
-                                : 'excl. VAT',
-                            style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                if (categoryName != null && categoryName!.isNotEmpty)
-                  Text(categoryName!,
+                ),
+                // Price and category keep their lines even when empty, so
+                // every card gives its image the same height.
+                SizedBox(
+                  height: view.priceSize * 1.6,
+                  child: Text(price == null ? '' : fmtCurrency(price),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 10, color: scheme.outline)),
+                      style: TextStyle(
+                          fontSize: view.priceSize,
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w600)),
+                ),
+                SizedBox(
+                  height: 10 * 1.6,
+                  child: Text(categoryName ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: scheme.outline)),
+                ),
                 const SizedBox(height: 4),
                 // Status badge — always shown
                 Container(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_ext.dart';
 
-/// Quick "Reset PIN" action shared by the Employees and Devices list screens
+/// Quick context.l.resetPin action shared by the Employees and Devices list screens
 /// — a lightweight alternative to opening the full Edit screen just to set a
 /// new PIN. Returns the new 6-digit PIN, or null if cancelled.
 ///
@@ -15,14 +16,14 @@ Future<String?> showResetPinDialog(BuildContext context, {required String name})
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSt) => AlertDialog(
-        title: const Text('Reset PIN'),
+        title: Text(context.l.resetPin),
         content: SizedBox(
           width: 320,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Set a new 6-digit PIN for $name.',
+              Text(context.l.setPinFor(name),
                   style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 14),
               TextField(
@@ -33,7 +34,7 @@ Future<String?> showResetPinDialog(BuildContext context, {required String name})
                 maxLength: 6,
                 onChanged: (_) => setSt(() {}),
                 decoration: InputDecoration(
-                  labelText: 'New PIN',
+                  labelText: context.l.newPin,
                   counterText: '',
                   prefixIcon: const Icon(Icons.pin_outlined),
                   suffixIcon: IconButton(
@@ -46,12 +47,12 @@ Future<String?> showResetPinDialog(BuildContext context, {required String name})
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.cancel)),
           FilledButton(
             onPressed: pinCtrl.text.trim().length == 6
                 ? () => Navigator.pop(ctx, pinCtrl.text.trim())
                 : null,
-            child: const Text('Reset'),
+            child: Text(context.l.reset),
           ),
         ],
       ),

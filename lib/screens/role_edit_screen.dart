@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/role.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -76,7 +77,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Name is required.');
+      setState(() => _error = context.l.nameRequired);
       return;
     }
     final token = context.read<AuthState>().token;
@@ -123,18 +124,27 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   };
 
   // Shown when the server sends no description.
-  static const _fallbackLabels = {
-    'VIEW_REPORTS': 'View the dashboard and reports',
-    'EXPORT_REPORTS': 'Export reports to files',
-    'VIEW_INVENTORY_REPORTS': 'View inventory stock, transfers, returns and visits',
-    'MANAGE_PAYMENT_METHODS': 'Switch payment methods per store',
-    'MANAGE_INTEGRATIONS': 'Odoo and other integrations and their logs',
-    'MANAGE_SETTINGS': 'Receipt info, organization info and properties',
-    'VIEW_WASTES': 'View, open and export inventory wastes',
-    'CREATE_WASTES': 'Record inventory wastes',
-    'DELETE_UNPAID_ORDERS': 'Delete unpaid orders (paid orders are never deleted)',
-    'VIEW_ORGANIZATION_AUDIT': "View the organization's audit history",
-  };
+  String? _fallbackLabel(String key) => switch (key) {
+        'VIEW_REPORTS' => context.l.permViewReports,
+        'EXPORT_REPORTS' => context.l.permExportReports,
+        'VIEW_INVENTORY_REPORTS' => context.l.permInventoryReports,
+        'MANAGE_PAYMENT_METHODS' => context.l.permPaymentMethods,
+        'MANAGE_INTEGRATIONS' => context.l.permIntegrations,
+        'MANAGE_SETTINGS' => context.l.permSettings,
+        'VIEW_WASTES' => context.l.permViewWastes,
+        'CREATE_WASTES' => context.l.permCreateWastes,
+        'DELETE_UNPAID_ORDERS' => context.l.permDeleteUnpaid,
+        'VIEW_ORGANIZATION_AUDIT' => context.l.permAudit,
+        _ => null,
+      };
+
+  String _sectionName(String section) => switch (section) {
+        'Reports' => context.l.sectionReports,
+        'Settings' => context.l.sectionSettings,
+        'Stores' => context.l.navStores,
+        'Inventory' => context.l.navInventory,
+        _ => section,
+      };
 
   Map<String, List<PermissionInfo>> _grouped() {
     final map = <String, List<PermissionInfo>>{
@@ -153,7 +163,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
   }
 
   String _describe(PermissionInfo p) =>
-      p.description.isNotEmpty ? p.description : (_fallbackLabels[p.key] ?? '');
+      p.description.isNotEmpty ? p.description : (_fallbackLabel(p.key) ?? '');
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +187,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                         padding: const EdgeInsets.all(24),
                         children: [
                           Text(
-                            _isCreate ? 'New role' : (readOnly ? 'Role' : 'Edit role'),
+                            _isCreate ? context.l.newRole : (readOnly ? context.l.role : context.l.editRole),
                             style: Theme.of(context)
                                 .textTheme
                                 .headlineSmall
@@ -185,15 +195,15 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                           ),
                           const SizedBox(height: 16),
                           if (widget.role?.fixed == true)
-                            _Note('This role is fixed and cannot be changed.')
+                            _Note(context.l.roleFixed)
                           else if (readOnly && widget.role != null)
-                            _Note('You can only view this role.'),
+                            _Note(context.l.roleViewOnly),
                           TextField(
                             controller: _name,
                             enabled: !readOnly,
                             maxLength: 60,
-                            decoration: const InputDecoration(
-                              labelText: 'Name *',
+                            decoration: InputDecoration(
+                              labelText: context.l.nameStar,
                               counterText: '',
                               prefixIcon: Icon(Icons.admin_panel_settings_outlined),
                             ),
@@ -203,14 +213,14 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                             controller: _description,
                             enabled: !readOnly,
                             maxLength: 255,
-                            decoration: const InputDecoration(
-                              labelText: 'Description',
+                            decoration: InputDecoration(
+                              labelText: context.l.description,
                               counterText: '',
                             ),
                           ),
                           const Divider(height: 32),
                           Row(children: [
-                            Text('Permissions (${_selected.length})',
+                            Text(context.l.permissionsCount('${_selected.length}'),
                                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                     color: scheme.primary, fontWeight: FontWeight.w700)),
                             const Spacer(),
@@ -223,19 +233,19 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                                     }
                                   }
                                 }),
-                                child: const Text('Select all I can give'),
+                                child: Text(context.l.selectAllICanGive),
                               ),
                             if (!readOnly)
                               TextButton(
                                 onPressed: () => setState(_selected.clear),
-                                child: const Text('Clear'),
+                                child: Text(context.l.clear),
                               ),
                           ]),
                           const SizedBox(height: 4),
                           for (final e in groups.entries) ...[
                             Padding(
                               padding: const EdgeInsets.only(top: 12, bottom: 4),
-                              child: Text(e.key,
+                              child: Text(_sectionName(e.key),
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -254,7 +264,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                                 subtitle: Text(
                                   auth.hasPermission(p.key) || _selected.contains(p.key)
                                       ? _describe(p)
-                                      : '${_describe(p)} — you do not hold this permission',
+                                      : context.l.notHeld(_describe(p)),
                                 ),
                                 // Can't tick what you don't hold; an already
                                 // ticked one can still be removed.
@@ -281,7 +291,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                             children: [
                               TextButton(
                                 onPressed: () => Navigator.of(context).pop(),
-                                child: Text(readOnly ? 'Back' : 'Cancel'),
+                                child: Text(readOnly ? context.l.back : context.l.cancel),
                               ),
                               if (!readOnly) ...[
                                 const SizedBox(width: 8),
@@ -292,7 +302,7 @@ class _RoleEditScreenState extends State<RoleEditScreen> {
                                           width: 18,
                                           height: 18,
                                           child: CircularProgressIndicator(strokeWidth: 2))
-                                      : const Text('Save'),
+                                      : Text(context.l.save),
                                 ),
                               ],
                             ],

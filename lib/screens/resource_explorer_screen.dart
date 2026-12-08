@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/resource.dart';
 import '../models/store.dart';
@@ -155,15 +156,15 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
   }
 
   Future<void> _createDir() async {
-    final name = await _showNameDialog(context, title: 'New Directory',
-        hint: 'e.g. landing, products');
+    final name = await _showNameDialog(context, title: context.l.newDirectory,
+        hint: context.l.directoryExample);
     if (name == null || name.isEmpty) return;
     try {
       await ApiClient().createDirectory(_storeSlug, name, _token);
       await _loadDirs();
     } catch (e) {
       if (mounted) {
-        showErrorDialog(context, 'Failed: $e');
+        showErrorDialog(context, context.l.failedError('$e'));
       }
     }
   }
@@ -184,7 +185,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _loadingAssets = false);
-        showErrorDialog(context, 'Upload failed: $e');
+        showErrorDialog(context, context.l.uploadFailed('$e'));
       }
     }
   }
@@ -209,7 +210,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     if (mounted) {
       await _selectDir(dir);
       if (uploaded < result.files.length) {
-        showErrorDialog(context, 'Uploaded $uploaded/${result.files.length} files - some uploads failed.');
+        showErrorDialog(context, context.l.someUploadsFailed('$uploaded', '${result.files.length}'));
       }
     }
   }
@@ -217,13 +218,13 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
   Future<void> _rename(ResourceAsset asset) async {
     final dir = _selectedDir;
     if (dir == null) return;
-    final newName = await _showNameDialog(context, title: 'Rename', hint: asset.name);
+    final newName = await _showNameDialog(context, title: context.l.rename, hint: asset.name);
     if (newName == null || newName.isEmpty || newName == asset.name) return;
     try {
       await ApiClient().renameAsset(_storeSlug, dir.name, asset.name, newName, _token);
       if (mounted) await _selectDir(dir);
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Rename failed: $e');
+      if (mounted) showErrorDialog(context, context.l.renameFailed('$e'));
     }
   }
 
@@ -231,14 +232,14 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     final dir = _selectedDir;
     if (dir == null) return;
     if (_dirs.length < 2) {
-      showErrorDialog(context, 'No other directories to move to');
+      showErrorDialog(context, context.l.noOtherDirectories);
       return;
     }
     final targets = _dirs.where((d) => d.id != dir.id).toList();
     final picked = await showDialog<ResourceDirectory>(
       context: context,
       builder: (_) => SimpleDialog(
-        title: const Text('Move to directory'),
+        title: Text(context.l.moveToDirectory),
         children: [
           for (final d in targets)
             SimpleDialogOption(
@@ -257,10 +258,10 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
       if (mounted) {
         await _selectDir(dir);
         messenger.showSnackBar(
-          SnackBar(content: Text('Moved "${asset.name}" to ${picked.name}')));
+          SnackBar(content: Text(context.l.movedTo(asset.name, picked.name))));
       }
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Move failed: $e');
+      if (mounted) showErrorDialog(context, context.l.moveFailed('$e'));
     }
   }
 
@@ -270,14 +271,14 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Delete asset?'),
-        content: Text('Delete "${asset.name}" from ${dir.name}?'),
+        title: Text(context.l.deleteAssetQ),
+        content: Text(context.l.deleteAssetBody(asset.name, dir.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -288,7 +289,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
       if (mounted) await _selectDir(dir);
     } catch (e) {
       if (mounted) {
-        showErrorDialog(context, 'Delete failed: $e');
+        showErrorDialog(context, context.l.deleteFailed('$e'));
       }
     }
   }
@@ -309,7 +310,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     try {
       final resp = await http.get(Uri.parse(url)); // public resource
       if (resp.statusCode != 200) {
-        showErrorDialog(context, 'Could not fetch file to duplicate');
+        showErrorDialog(context, context.l.fetchToDuplicateFailed);
         return;
       }
       final parts = asset.name.split('.');
@@ -319,10 +320,10 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
       await ApiClient().uploadAsset(_storeSlug, dir.name, resp.bodyBytes, copyName, asset.mimeType, _token);
       if (mounted) {
         await _selectDir(dir);
-        messenger.showSnackBar(SnackBar(content: Text('Duplicated as $copyName')));
+        messenger.showSnackBar(SnackBar(content: Text(context.l.duplicatedFile(copyName))));
       }
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Duplicate failed: $e');
+      if (mounted) showErrorDialog(context, context.l.duplicateFailed('$e'));
     }
   }
 
@@ -332,7 +333,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
     final url = asset.publicUrl(_resourceBase, dir.name);
     Clipboard.setData(ClipboardData(text: url));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Copied: $url')));
+      SnackBar(content: Text(context.l.copiedUrl(url))));
   }
 
   void _setLayout(_AssetLayout layout) {
@@ -354,7 +355,7 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
         ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: _loadDirs, child: const Text('Retry')),
+            OutlinedButton(onPressed: _loadDirs, child: Text(context.l.retry)),
           ]))
         : MediaQuery.sizeOf(context).width < kNarrowWidth
             // Phones: one pane at a time - the folder list, then the files of
@@ -420,20 +421,16 @@ class _ResourceExplorerScreenState extends State<ResourceExplorerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            PageTitle('Files Manager'),
-                            Text(widget.store?.label() ?? 'Global',
+                            PageTitle(context.l.navFilesManager),
+                            Text(widget.store?.label() ?? context.l.global,
                                 style: TextStyle(fontSize: 13, color: scheme.outline)),
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.refresh_outlined),
-                        tooltip: 'Refresh',
-                        onPressed: () async {
+                      PageRefresh(onPressed: () async {
                           await _loadDirs();
                           if (_selectedDir != null) await _selectDir(_selectedDir!);
-                        },
-                      ),
+                        }),
                     ],
                   ),
                 ),
@@ -470,7 +467,7 @@ class _DirectoryPanel extends StatelessWidget {
           child: loading
               ? const Center(child: CircularProgressIndicator())
               : dirs.isEmpty
-                  ? Center(child: Text('No directories yet',
+                  ? Center(child: Text(context.l.noDirectories,
                       style: TextStyle(color: scheme.outline)))
                   : ListView.builder(
                       itemCount: dirs.length,
@@ -491,7 +488,7 @@ class _DirectoryPanel extends StatelessWidget {
         const Divider(height: 1),
         ListTile(
           leading: Icon(Icons.create_new_folder_outlined, color: scheme.primary),
-          title: const Text('New Directory'),
+          title: Text(context.l.newDirectory),
           onTap: onNew,
         ),
       ],
@@ -533,7 +530,7 @@ class _AssetPanel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     if (dir == null) {
-      return Center(child: Text('Select a directory',
+      return Center(child: Text(context.l.selectDirectory,
           style: TextStyle(color: scheme.outline)));
     }
 
@@ -551,14 +548,14 @@ class _AssetPanel extends StatelessWidget {
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.upload_file_outlined, size: 20),
-                tooltip: 'Upload file',
+                tooltip: context.l.uploadFile,
                 visualDensity: VisualDensity.compact,
                 color: scheme.primary,
                 onPressed: onUpload,
               ),
               IconButton(
                 icon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
-                tooltip: 'Upload multiple files',
+                tooltip: context.l.uploadFiles,
                 visualDensity: VisualDensity.compact,
                 color: scheme.primary,
                 onPressed: onUploadMultiple,
@@ -570,7 +567,7 @@ class _AssetPanel extends StatelessWidget {
           child: loading
               ? const Center(child: CircularProgressIndicator())
               : assets.isEmpty
-                  ? Center(child: Text('No files in ${dir!.name}',
+                  ? Center(child: Text(context.l.noFilesIn(dir!.name),
                       style: TextStyle(color: scheme.outline)))
                   : NotificationListener<ScrollEndNotification>(
                       onNotification: (_) {
@@ -800,54 +797,54 @@ class _AssetMenu extends StatelessWidget {
       padding: EdgeInsets.zero,
       itemBuilder: (_) => [
         if (asset.isHtml)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _AssetAction.view,
             child: ListTile(
               leading: Icon(Icons.open_in_browser_outlined),
-              title: Text('Open in new tab'), dense: true,
+              title: Text(context.l.openNewTab), dense: true,
             ),
           ),
         if (asset.isHtml)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _AssetAction.previewKiosk,
             child: ListTile(
               leading: Icon(Icons.stay_current_portrait_outlined),
-              title: Text('Preview as kiosk'), dense: true,
+              title: Text(context.l.previewAsKiosk), dense: true,
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AssetAction.copyUrl,
           child: ListTile(
             leading: Icon(Icons.copy_outlined),
-            title: Text('Copy URL'), dense: true,
+            title: Text(context.l.copyUrl), dense: true,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AssetAction.rename,
           child: ListTile(
             leading: Icon(Icons.drive_file_rename_outline),
-            title: Text('Rename'), dense: true,
+            title: Text(context.l.rename), dense: true,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AssetAction.move,
           child: ListTile(
             leading: Icon(Icons.drive_file_move_outlined),
-            title: Text('Move'), dense: true,
+            title: Text(context.l.move), dense: true,
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AssetAction.duplicate,
           child: ListTile(
             leading: Icon(Icons.copy_all_outlined),
-            title: Text('Duplicate'), dense: true,
+            title: Text(context.l.duplicate), dense: true,
           ),
         ),
         PopupMenuItem(
           value: _AssetAction.delete,
           child: ListTile(
             leading: Icon(Icons.delete_outline, color: scheme.error),
-            title: Text('Delete', style: TextStyle(color: scheme.error)), dense: true,
+            title: Text(context.l.delete, style: TextStyle(color: scheme.error)), dense: true,
           ),
         ),
       ],
@@ -944,7 +941,7 @@ class _PreviewDialogState extends State<_PreviewDialog> {
 
   void _copyUrl() {
     Clipboard.setData(ClipboardData(text: _url));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Copied: $_url')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.copiedUrl(_url))));
     Navigator.pop(context);
   }
 
@@ -991,7 +988,7 @@ class _PreviewDialogState extends State<_PreviewDialog> {
                     if (widget.asset.isHtml)
                       IconButton(
                         icon: const Icon(Icons.open_in_browser_outlined, size: 18),
-                        tooltip: 'Open in new tab',
+                        tooltip: context.l.openNewTab,
                         visualDensity: VisualDensity.compact,
                         onPressed: () {
                           Navigator.pop(context);
@@ -1000,13 +997,13 @@ class _PreviewDialogState extends State<_PreviewDialog> {
                       ),
                     IconButton(
                       icon: const Icon(Icons.copy_outlined, size: 18),
-                      tooltip: 'Copy URL',
+                      tooltip: context.l.copyUrl,
                       visualDensity: VisualDensity.compact,
                       onPressed: _copyUrl,
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, size: 18),
-                      tooltip: 'Close',
+                      tooltip: context.l.close,
                       visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -1054,7 +1051,7 @@ class _ImageContent extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.broken_image_outlined, size: 48, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
-            Text('Image unavailable', style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text(context.l.imageUnavailable, style: TextStyle(color: scheme.onSurfaceVariant)),
           ]),
         ),
       ),
@@ -1097,9 +1094,9 @@ class _PreviewLayoutToggle extends StatelessWidget {
   const _PreviewLayoutToggle({required this.current, required this.onChange});
 
   static const _icons = {
-    _PreviewLayout.fitWidth:   (Icons.fit_screen_outlined,  'Fit width'),
-    _PreviewLayout.fitHeight:  (Icons.height_outlined,       'Fit height'),
-    _PreviewLayout.fullscreen: (Icons.fullscreen_outlined,   'Full screen'),
+    _PreviewLayout.fitWidth: Icons.fit_screen_outlined,
+    _PreviewLayout.fitHeight: Icons.height_outlined,
+    _PreviewLayout.fullscreen: Icons.fullscreen_outlined,
   };
 
   _PreviewLayout _next() => switch (current) {
@@ -1110,7 +1107,12 @@ class _PreviewLayoutToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, tooltip) = _icons[current]!;
+    final icon = _icons[current]!;
+    final tooltip = switch (current) {
+      _PreviewLayout.fitWidth => context.l.fitWidth,
+      _PreviewLayout.fitHeight => context.l.fitHeight,
+      _PreviewLayout.fullscreen => context.l.fullScreen,
+    };
     return IconButton(
       icon: Icon(icon, size: 18), tooltip: tooltip,
       visualDensity: VisualDensity.compact,
@@ -1141,10 +1143,10 @@ Future<String?> _showNameDialog(BuildContext context,
         decoration: InputDecoration(hintText: hint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
         FilledButton(
           onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-          child: const Text('Create'),
+          child: Text(context.l.create),
         ),
       ],
     ),

@@ -8,6 +8,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/payment_labels.dart';
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../utils/localized_name.dart';
+import '../utils/order_status.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/brand.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
@@ -30,7 +36,7 @@ class OrdersScreen extends StatefulWidget {
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
-class _OrdersScreenState extends State<OrdersScreen> {
+class _OrdersScreenState extends State<OrdersScreen> with FollowsBranch {
   // Filters
   int?    _storeId;
   String? _status;
@@ -42,8 +48,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
   DateTimeRange? _dateRange;
 
   // Sort
-  int  _sortCol = 0;
-  Set<String> _hidden = {'sub', 'vat', 'synced'};
+  int  _sortCol = _allCols.indexWhere((c) => c.id == 'date'); // newest first
+  static const _defaultHidden = {'did', 'payref', 'paytype', 'sub', 'vat', 'synced'};
+  Set<String> _hidden = {..._defaultHidden};
   static const _hiddenPrefKey = 'orders_hidden_columns';
   bool _sortAsc = false;
 
@@ -70,23 +77,25 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String? _error;
 
   static final _dateFmt = DateFormat('yyyy-MM-dd');
-  static final _dispFmt = DateFormat('MMM d, yyyy');
+  static final _dispFmt = DateFormat('yyyy-MM-dd');
   static final _dtFmt   = DateFormat('yyyy-MM-dd HH:mm');
   static final _numFmt  = NumberFormat('#,##0.00');
 
   static const _statuses = [null, 'PAID', 'CREATED', 'PENDING', 'CANCELLED'];
-  static const _statusLabels = {
-    null: 'Select Status',
-    'PAID': 'Paid',
-    'CREATED': 'Created',
-    'PENDING': 'Pending',
-    'CANCELLED': 'Cancelled',
-  };
 
   @override
   void dispose() {
     _refCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void applyBranch(int? id) => _storeId = id;
+
+  @override
+  void reloadForBranch() {
+    setState(() => _page = 0);
+    _load();
   }
 
   @override
@@ -172,7 +181,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         });
       } else {
         setState(() {
-          _error   = 'Request failed (${resp.statusCode})';
+          _error   = context.l.requestFailedCode('${resp.statusCode}');
           _loading = false;
         });
       }
@@ -189,7 +198,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _branchLabel(Map<String, dynamic> s) {
     final id = (s['id'] as num?)?.toInt();
     final displayName = _storesById[id]?.displayName;
-    return displayName?['en'] ?? displayName?['ar'] ?? s['name']?.toString() ?? '';
+    return parseLocalizedName(displayName, fallback: s['name']?.toString() ?? '');
   }
 
   String _parseBranchName(Map<String, dynamic> row) {
@@ -199,7 +208,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         final m = (raw is Map)
             ? Map<String, dynamic>.from(raw)
             : Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
-        final name = (m['en'] ?? m['ar'] ?? '').toString().trim();
+        final name = parseLocalizedName(m, fallback: '');
         if (name.isNotEmpty) return name;
       } catch (_) {}
     }
@@ -343,7 +352,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
   /// used for sorting (null = not sortable).
   static const _allCols = <_OrderCol>[
     _OrderCol('id', '#ID', 'display_id', fixed: true),
-    _OrderCol('did', 'DID', 'order_reference', fixed: true,
+    _OrderCol('did', 'DID', 'order_reference',
         tip: 'Device order reference, e.g. 5-01-0002 (store - device - serial)'),
     _OrderCol('branch', 'Branch', 'branch_name'),
     _OrderCol('kiosk', 'Kiosk', 'kiosk'),
@@ -358,6 +367,23 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
     _OrderCol('invoice', 'Invoice', null),
     _OrderCol('products', 'Products', null),
   ];
+
+  String _colLabel(_OrderCol c) => switch (c.id) {
+        'did' => context.l.colDid,
+        'branch' => context.l.branch,
+        'kiosk' => context.l.kiosk,
+        'payref' => context.l.paymentRef,
+        'date' => context.l.date,
+        'sub' => context.l.subTotal,
+        'vat' => context.l.vat,
+        'total' => context.l.total,
+        'paytype' => context.l.paymentType,
+        'status' => context.l.status,
+        'synced' => context.l.synced,
+        'invoice' => context.l.invoice,
+        'products' => context.l.navProducts,
+        _ => c.label,
+      };
 
   void _applySortToList(List<Map<String, dynamic>> list) {
     final key = _allCols[_sortCol].key ?? 'display_id';
@@ -429,7 +455,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
           children: [
             Text(_error!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _load, child: const Text('Retry')),
+            FilledButton(onPressed: _load, child: Text(context.l.retry)),
           ],
         ),
       );
@@ -447,7 +473,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
         children: [
           Row(
             children: [
-              PageTitle('Orders'),
+              PageTitle(context.l.navOrders),
               const Spacer(),
               if (_loading)
                 const Padding(
@@ -457,14 +483,10 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                 ),
               IconButton(
                 icon: const Icon(Icons.view_column_outlined),
-                tooltip: 'Columns',
+                tooltip: context.l.columns,
                 onPressed: _chooseColumns,
               ),
-              IconButton(
-                icon: const Icon(Icons.refresh_outlined),
-                tooltip: 'Refresh',
-                onPressed: _load,
-              ),
+              PageRefresh(onPressed: _load),
             ],
           ),
           const SizedBox(height: 4),
@@ -474,21 +496,25 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
             children: [
               FilledButton.icon(
                 icon: const Icon(Icons.download_outlined, size: 16),
-                label: const Text('Export CSV'),
+                label: Text(context.l.exportCsv),
                 onPressed: _exporting ? null : _exportCsv,
                 style: exportStyle,
               ),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                label: const Text('Export PDF'),
+                label: Text(context.l.exportPdf),
                 onPressed: _exporting ? null : _exportPdf,
                 style: exportStyle,
               ),
               if (context.read<AuthState>().canDeleteUnpaidOrders)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-                  label: const Text('Delete unpaid'),
+                  label: Text(context.l.deleteUnpaid),
                   onPressed: _deleteUnpaid,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.error,
+                    side: BorderSide(color: scheme.error),
+                  ),
                 ),
             ],
           ),
@@ -501,7 +527,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle('Orders'),
+            PageTitle(context.l.navOrders),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -514,16 +540,16 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                   ? const SizedBox(width: 14, height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Export CSV'),
+              label: Text(context.l.exportCsv),
               onPressed: _exporting ? null : _exportCsv,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton.icon(
+            OutlinedButton.icon(
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-              label: const Text('Export PDF'),
+              label: Text(context.l.exportPdf),
               onPressed: _exporting ? null : _exportPdf,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -531,23 +557,24 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
             ),
             if (context.read<AuthState>().canDeleteUnpaidOrders) ...[
               const SizedBox(width: 8),
+              SizedBox(height: 24, child: VerticalDivider(width: 17, color: scheme.outlineVariant)),
               OutlinedButton.icon(
                 icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-                label: const Text('Delete unpaid'),
+                label: Text(context.l.deleteUnpaid),
                 onPressed: _deleteUnpaid,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.error,
+                  side: BorderSide(color: scheme.error),
+                ),
               ),
             ],
             const SizedBox(width: 8),
             IconButton(
               icon: const Icon(Icons.view_column_outlined),
-              tooltip: 'Columns',
+              tooltip: context.l.columns,
               onPressed: _chooseColumns,
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh_outlined),
-              tooltip: 'Refresh',
-              onPressed: _load,
-            ),
+            PageRefresh(onPressed: _load),
           ],
         ),
       );
@@ -563,38 +590,26 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
         children: [
           WahaSearchField(
             controller: _refCtrl,
-            hintText: 'Order reference',
+            hintText: context.l.orderReference,
             width: 180,
             onSubmitted: () { setState(() { _reference = _refCtrl.text.trim(); _page = 0; }); _load(); },
             onClear: () { setState(() { _reference = ''; _page = 0; }); _load(); },
           ),
-          WahaFilterDropdown<int?>(
-            value: _storeId,
-            hint: 'Select Branch',
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Select Branch')),
-              ..._stores.map((s) => DropdownMenuItem(
-                    value: (s['id'] as num).toInt(),
-                    child: Text(_branchLabel(s)),
-                  )),
-            ],
-            onChanged: (v) { setState(() { _storeId = v; _page = 0; }); _load(); },
-          ),
           WahaFilterDropdown<String?>(
             value: _status,
-            hint: 'Select Status',
+            hint: context.l.selectStatus,
             items: _statuses.map((s) => DropdownMenuItem(
                   value: s,
-                  child: Text(_statusLabels[s] ?? s ?? 'Select Status'),
+                  child: Text(s == null ? context.l.selectStatus : orderStatusLabel(context.l, s)),
                 )).toList(),
             onChanged: (v) { setState(() { _status = v; _page = 0; }); _load(); },
           ),
           if (_kiosks.isNotEmpty)
             WahaFilterDropdown<String?>(
               value: _kiosk,
-              hint: 'Select Kiosk',
+              hint: context.l.selectKiosk,
               items: [
-                const DropdownMenuItem(value: null, child: Text('Select Kiosk')),
+                DropdownMenuItem(value: null, child: Text(context.l.selectKiosk)),
                 ..._kiosks.map((k) => DropdownMenuItem(value: k, child: Text(k))),
               ],
               onChanged: (v) { setState(() { _kiosk = v; _page = 0; }); _load(); },
@@ -602,20 +617,20 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
           if (_paymentMethods.isNotEmpty)
             WahaFilterDropdown<String?>(
               value: _paymentType,
-              hint: 'Select Payment Method',
+              hint: context.l.selectPaymentMethod,
               items: [
-                const DropdownMenuItem(value: null, child: Text('Select Payment Method')),
+                DropdownMenuItem(value: null, child: Text(context.l.selectPaymentMethod)),
                 ..._paymentMethods.map((m) => DropdownMenuItem(value: m, child: Text(m))),
               ],
               onChanged: (v) { setState(() { _paymentType = v; _page = 0; }); _load(); },
             ),
           WahaFilterDropdown<bool?>(
             value: _synced,
-            hint: 'Select Sync',
-            items: const [
-              DropdownMenuItem(value: null,  child: Text('Select Sync')),
-              DropdownMenuItem(value: true,  child: Text('Yes')),
-              DropdownMenuItem(value: false, child: Text('No')),
+            hint: context.l.selectSync,
+            items: [
+              DropdownMenuItem(value: null,  child: Text(context.l.selectSync)),
+              DropdownMenuItem(value: true,  child: Text(context.l.yes)),
+              DropdownMenuItem(value: false, child: Text(context.l.no)),
             ],
             onChanged: (v) { setState(() { _synced = v; _page = 0; }); _load(); },
           ),
@@ -635,7 +650,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                   const SizedBox(width: 8),
                   Text(
                     _dateRange == null
-                        ? 'Select date range'
+                        ? context.l.selectDateRange
                         : '${_dispFmt.format(_dateRange!.start)}  –  ${_dispFmt.format(_dateRange!.end)}',
                     style: const TextStyle(fontSize: 13),
                   ),
@@ -653,10 +668,10 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
     if (MediaQuery.sizeOf(context).width < kNarrowWidth) {
       // Phones: the four totals in a 2 x 2 grid.
       final tiles = [
-        (Icons.receipt_long_outlined, '${s['total_orders'] ?? 0}', 'Number of orders'),
-        (Icons.attach_money_outlined, _fmtNum(s['sub_total']), 'Sub-Total'),
-        (Icons.percent_outlined, _fmtNum(s['vat']), 'VAT'),
-        (Icons.paid_outlined, _fmtNum(s['total']), 'Total'),
+        (Icons.receipt_long_outlined, '${s['total_orders'] ?? 0}', context.l.numberOfOrders),
+        (Icons.attach_money_outlined, _fmtNum(s['sub_total']), context.l.subTotal),
+        (Icons.percent_outlined, _fmtNum(s['vat']), context.l.vat),
+        (Icons.paid_outlined, _fmtNum(s['total']), context.l.total),
       ];
       return Container(
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -690,13 +705,13 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
       ),
       child: Row(
         children: [
-          Text('Total', style: TextStyle(fontWeight: FontWeight.w700,
+          Text(context.l.total, style: TextStyle(fontWeight: FontWeight.w700,
               fontSize: 13, color: scheme.outline)),
           const SizedBox(width: 24),
-          _SumTile(Icons.receipt_long_outlined, '${s['total_orders'] ?? 0}', 'Number of orders'),
-          _SumTile(Icons.attach_money_outlined,  _fmtNum(s['sub_total']),    'Sub-Total'),
-          _SumTile(Icons.percent_outlined,       _fmtNum(s['vat']),          'VAT'),
-          _SumTile(Icons.paid_outlined,          _fmtNum(s['total']),        'Total'),
+          _SumTile(Icons.receipt_long_outlined, '${s['total_orders'] ?? 0}', context.l.numberOfOrders),
+          _SumTile(Icons.attach_money_outlined,  _fmtNum(s['sub_total']),    context.l.subTotal),
+          _SumTile(Icons.percent_outlined,       _fmtNum(s['vat']),          context.l.vat),
+          _SumTile(Icons.paid_outlined,          _fmtNum(s['total']),        context.l.total),
         ],
       ),
     );
@@ -718,11 +733,11 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
   DataColumn _dataColumn(ColorScheme scheme, int i) {
     final c = _allCols[i];
     final label = c.key == null
-        ? Text(c.label, style: const TextStyle(fontWeight: FontWeight.w600))
-        : wahaSortableLabel(context, c.label, active: _sortCol == i, asc: _sortAsc);
+        ? Text(_colLabel(c), style: const TextStyle(fontWeight: FontWeight.w600))
+        : wahaSortableLabel(context, _colLabel(c), active: _sortCol == i, asc: _sortAsc);
     return DataColumn(
       numeric: c.numeric,
-      tooltip: c.tip,
+      tooltip: c.id == 'did' ? context.l.colDidTip : c.tip,
       label: label,
       onSort: c.key == null ? null : (_, __) => _sort(i, true),
     );
@@ -733,7 +748,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
-          title: const Text('Columns'),
+          title: Text(context.l.columns),
           content: SizedBox(
             width: 320,
             child: SingleChildScrollView(
@@ -745,8 +760,8 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(c.label),
-                      subtitle: c.fixed ? const Text('Always shown', style: TextStyle(fontSize: 11)) : null,
+                      title: Text(_colLabel(c)),
+                      subtitle: c.fixed ? Text(context.l.alwaysShown, style: TextStyle(fontSize: 11)) : null,
                       value: c.fixed || !_hidden.contains(c.id),
                       onChanged: c.fixed
                           ? null
@@ -764,12 +779,12 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
             TextButton(
               onPressed: () {
                 setSt(() {});
-                setState(() => _hidden = {'sub', 'vat', 'synced'});
+                setState(() => _hidden = {..._defaultHidden});
                 _saveHiddenColumns();
               },
-              child: const Text('Reset'),
+              child: Text(context.l.reset),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.done)),
           ],
         ),
       ),
@@ -787,6 +802,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
 
     final narrow = MediaQuery.sizeOf(context).width < kNarrowWidth;
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: narrow ? const EdgeInsets.fromLTRB(12, 12, 12, 16) : const EdgeInsets.fromLTRB(24, 16, 24, 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -799,14 +815,14 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: LayoutBuilder(
-              builder: (_, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              builder: (_, constraints) => HScroll(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
                   child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
-                      columnSpacing: 18,
-                      horizontalMargin: 20,
+                      columnSpacing: 12,
+                      horizontalMargin: 14,
                   headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
                   dataRowMinHeight: 40,
                   dataRowMaxHeight: 48,
@@ -820,7 +836,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                     Widget cell(String id) {
                       switch (id) {
                         case 'id':
-                          return Text('#${row['display_id'] ?? ''}');
+                          return Text('#${row['display_id'] ?? ''}', style: wahaIdStyle(context));
                         case 'did':
                           return Row(mainAxisSize: MainAxisSize.min, children: [
                             Text('${row['order_reference'] ?? '—'}',
@@ -828,21 +844,21 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                                     color: row['order_reference'] == null ? scheme.outline : null)),
                             if (row['offline_pushed'] == true) ...[
                               const SizedBox(width: 6),
-                              const Tooltip(
-                                message: 'Taken offline: created and paid on a kiosk without the server, then sent later.',
+                              Tooltip(
+                                message: context.l.takenOfflineTip,
                                 child: Icon(Icons.cloud_off_outlined, size: 16, color: AppColors.primary),
                               ),
                             ],
                             if (row['price_differs'] == true) ...[
                               const SizedBox(width: 6),
-                              const Tooltip(
-                                message: 'Price differs: prices or tax rate on the kiosk differed from the server when it was sent.',
+                              Tooltip(
+                                message: context.l.priceDiffersTip,
                                 child: Icon(Icons.price_change_outlined, size: 16, color: Colors.orange),
                               ),
                             ],
                           ]);
                         case 'branch':
-                          return SizedBox(width: 140, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis));
+                          return Tooltip(message: _parseBranchName(row), child: SizedBox(width: 185, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis)));
                         case 'kiosk':
                           return SizedBox(width: 100, child: Text('${row['kiosk'] ?? ''}', overflow: TextOverflow.ellipsis));
                         case 'payref':
@@ -856,7 +872,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                         case 'total':
                           return Text(_fmtNum(row['total_amount']), textAlign: TextAlign.right);
                         case 'paytype':
-                          return Text('${row['payment_type'] ?? '—'}');
+                          return Text(row['payment_type'] == null ? '—' : paymentLabel(context.l, '${row['payment_type']}'));
                         case 'status':
                           return _StatusChip(row['status']?.toString());
                         case 'synced':
@@ -866,7 +882,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                         default:
                           return IconButton(
                             icon: const Icon(Icons.inventory_2_outlined, size: 20),
-                            tooltip: 'View products',
+                            tooltip: context.l.viewProducts,
                             onPressed: orderId == null ? null : () => _showProductsDialog(orderId.toString()),
                           );
                       }
@@ -890,8 +906,8 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
               children: [
                 Text(
                   _totalCount == 0
-                      ? 'No entries'
-                      : 'Showing $from–$to of $_totalCount entries',
+                      ? context.l.noEntries
+                      : context.l.showingEntries('$from', '$to', '$_totalCount'),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 WahaPageSizeSelector(
@@ -924,7 +940,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
           ? null
           : '${AppConfig.apiBaseUrl}/api/invoices/$orderId${lang != null ? '?lang=$lang' : ''}';
       return Tooltip(
-        message: lang == null ? 'Open invoice (English)' : 'Open invoice (Arabic)',
+        message: lang == null ? context.l.invoiceEnglish : context.l.invoiceArabic,
         child: InkWell(
           borderRadius: BorderRadius.circular(6),
           onTap: url == null ? null : () => html.window.open(url, '_blank'),
@@ -980,7 +996,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
             final shown = ((i['lineTotal'] as num?) ?? 0) - ((i['discountAmount'] as num?) ?? 0);
             return (shown - ((net as num) + (tax as num))).abs() < 0.01;
           });
-          final vatNote = withVat ? 'incl. VAT' : 'excl. VAT';
+          final vatNote = withVat ? context.l.inclVat : context.l.exclVat;
           final currency = (order?['currency'] as String?)?.toUpperCase() ?? '';
           final dialogWidth = (MediaQuery.of(context).size.width * 0.7).clamp(500.0, 900.0);
           return AlertDialog(
@@ -989,13 +1005,13 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Order Products${order?['displayId'] != null ? ' — #${order!['displayId']}' : ''}${order?['orderReference'] != null ? ' (${order!['orderReference']})' : ''}'),
+                Text('${context.l.orderProducts}${order?['displayId'] != null ? ' — #${order!['displayId']}' : ''}${order?['orderReference'] != null ? ' (${order!['orderReference']})' : ''}'),
                 if (order?['offlinePushed'] == true)
-                  _orderFlag('Taken offline', AppColors.primary,
-                      'Created and paid on a kiosk without the server, then sent later.'),
+                  _orderFlag(context.l.takenOffline, AppColors.primary,
+                      context.l.takenOfflineBody),
                 if (order?['priceDiffers'] == true)
-                  _orderFlag('Price differs', Colors.orange,
-                      'Prices or tax rate on the kiosk differed from the server when it was sent.'),
+                  _orderFlag(context.l.priceDiffers, Colors.orange,
+                      context.l.priceDiffersBody),
               ],
             ),
             content: SizedBox(
@@ -1003,25 +1019,24 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
               child: order == null && error == null
                   ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
                   : items.isEmpty
-                      ? const Padding(padding: EdgeInsets.all(16), child: Text('No products on this order.'))
-                      : SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
+                      ? Padding(padding: EdgeInsets.all(16), child: Text(context.l.noProductsOnOrder))
+                      : HScroll(
+                child: ConstrainedBox(
                             constraints: BoxConstraints(minWidth: dialogWidth),
                             child: DataTable(
                             columnSpacing: 16,
                             columns: [
-                              DataColumn(label: Text('Description')),
-                              DataColumn(label: Text('Barcode')),
-                              DataColumn(numeric: true, label: Text('Qty')),
-                              DataColumn(numeric: true, label: Text('Unit Price ($vatNote)')),
-                              DataColumn(numeric: true, label: Text('Tax')),
-                              DataColumn(numeric: true, label: Text('Total (incl. VAT)')),
+                              DataColumn(label: Text(context.l.description.toUpperCase())),
+                              DataColumn(label: Text(context.l.barcode.toUpperCase())),
+                              DataColumn(numeric: true, label: Text(context.l.qty.toUpperCase())),
+                              DataColumn(numeric: true, label: Text(context.l.unitPrice(vatNote).toUpperCase())),
+                              DataColumn(numeric: true, label: Text(context.l.tax.toUpperCase())),
+                              DataColumn(numeric: true, label: Text(context.l.totalInclVat.toUpperCase())),
                             ],
                             rows: items.map((item) {
                               final name = item['name'];
                               final label = name is Map
-                                  ? ((name['en'] ?? name['ar'] ?? '') as String)
+                                  ? parseLocalizedName(name, fallback: '')
                                   : '${name ?? ''}';
                               // Tax and the final amount come from the server's per-line
                               // net and tax; only a backend without them is worked out here.
@@ -1046,7 +1061,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                           ),
                         ),
             ),
-            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.close))],
           );
         },
       ),
@@ -1087,7 +1102,7 @@ class _StatusChip extends StatelessWidget {
         border: Border.all(color: bg.withValues(alpha: 0.4)),
       ),
       child: Text(
-        status?.toLowerCase() ?? '—',
+        status == null ? '—' : orderStatusLabel(context.l, status!),
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: bg),
       ),
     );
@@ -1111,7 +1126,7 @@ class _SyncChip extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
-        synced ? 'Yes' : 'No',
+        synced ? context.l.yes : context.l.no,
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
       ),
     );

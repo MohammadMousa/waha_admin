@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../widgets/waha_filter_controls.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/brand.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
@@ -39,11 +41,11 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
     'CLIENT_LANDING',
   ];
 
-  static const _pageLabels = {
-    'KIOSK_LANDING':    'Kiosk Landing',
-    'SHOPPING_LANDING': 'Shopping Landing',
-    'CLIENT_LANDING':   'Client Landing',
-  };
+  Map<String, String> get _pageLabels => {
+        'KIOSK_LANDING': context.l.pageKiosk,
+        'SHOPPING_LANDING': context.l.pageShopping,
+        'CLIENT_LANDING': context.l.pageClient,
+      };
 
   static const _pageIcons = {
     'KIOSK_LANDING':    Icons.point_of_sale_outlined,
@@ -123,18 +125,18 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename page'),
+        title: Text(context.l.renamePage),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-              labelText: 'Display name'),
+          decoration: InputDecoration(
+              labelText: context.l.displayName),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.cancel)),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Rename'),
+            child: Text(context.l.rename),
           ),
         ],
       ),
@@ -155,7 +157,7 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
       final resp = await http.get(Uri.parse(url));
       if (!mounted) return;
       if (resp.statusCode != 200) {
-        showErrorDialog(context, 'No content to duplicate');
+        showErrorDialog(context, context.l.nothingToDuplicate);
         return;
       }
       final copyKey = '${key}_COPY';
@@ -172,10 +174,10 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
           nameOverride: copyFilename);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Duplicated as ${_customLabels[key] ?? _pageLabels[key]!} copy')));
+          SnackBar(content: Text(context.l.duplicatedAs(_customLabels[key] ?? _pageLabels[key]!))));
     } catch (e) {
       if (mounted) {
-        showErrorDialog(context, 'Duplicate failed: $e');
+        showErrorDialog(context, context.l.duplicateFailed('$e'));
       }
     }
   }
@@ -219,7 +221,7 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
         children: [
           Row(
             children: [
-              PageTitle('Landing Pages'),
+              PageTitle(context.l.landingPages),
               const Spacer(),
               if (_loadingPages)
                 const SizedBox(width: 18, height: 18,
@@ -263,7 +265,7 @@ class _LandingPagesScreenState extends State<LandingPagesScreen> {
           configured: isConfigured,
           local: isLocal,
           loading: _loadingPages,
-          storeName: _selectedStore?.label() ?? 'Global',
+          storeName: _selectedStore?.label() ?? context.l.global,
           onEdit: () {
             // Local page → edit on the selected branch. Global page (or no
             // branch selected) → edit at the organization level (store: null).
@@ -293,33 +295,14 @@ class _BranchDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outline.withValues(alpha: 0.5)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<Store?>(
-          value: selected,
-          isDense: true,
-          style: TextStyle(fontSize: 13, color: scheme.onSurface),
-          items: [
-            DropdownMenuItem<Store?>(
-              value: null,
-              child: Text('Select Branch',
-                  style: TextStyle(fontSize: 13, color: scheme.outline)),
-            ),
-            ...stores.map((s) => DropdownMenuItem<Store?>(
-              value: s,
-              child: Text(s.label()),
-            )),
-          ],
-          onChanged: onSelect,
-        ),
-      ),
+    return WahaFilterDropdown<Store?>(
+      value: selected,
+      hint: context.l.selectBranch,
+      items: [
+        DropdownMenuItem<Store?>(value: null, child: Text(context.l.selectBranch)),
+        for (final s in stores) DropdownMenuItem<Store?>(value: s, child: Text(s.label())),
+      ],
+      onChanged: onSelect,
     );
   }
 }
@@ -432,22 +415,22 @@ class _LandingPageCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   icon: const Icon(Icons.edit_outlined, size: 14),
-                  label: const Text('Edit', style: TextStyle(fontSize: 12)),
+                  label: Text(context.l.edit, style: TextStyle(fontSize: 12)),
                   onPressed: onEdit,
                 ),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 18),
                   padding: EdgeInsets.zero,
                   itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'preview',
+                    PopupMenuItem(value: 'preview',
                         child: ListTile(dense: true, leading: Icon(Icons.preview_outlined),
-                            title: Text('Preview'))),
-                    const PopupMenuItem(value: 'duplicate',
+                            title: Text(context.l.preview))),
+                    PopupMenuItem(value: 'duplicate',
                         child: ListTile(dense: true, leading: Icon(Icons.copy_outlined),
-                            title: Text('Duplicate'))),
-                    const PopupMenuItem(value: 'rename',
+                            title: Text(context.l.duplicate))),
+                    PopupMenuItem(value: 'rename',
                         child: ListTile(dense: true, leading: Icon(Icons.drive_file_rename_outline),
-                            title: Text('Rename'))),
+                            title: Text(context.l.rename))),
                   ],
                   onSelected: (v) {
                     if (v == 'preview')   onPreview();
@@ -480,7 +463,7 @@ class _StatusBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: scheme.outlineVariant),
         ),
-        child: Text('Default',
+        child: Text(context.l.defaultTag,
             style: TextStyle(fontSize: 10, color: scheme.outline,
                 fontWeight: FontWeight.w600)),
       );
@@ -491,7 +474,7 @@ class _StatusBadge extends StatelessWidget {
         color: local ? const Color(0xFF2E7D32) : const Color(0xFF1565C0),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(local ? 'Custom' : 'Global',
+      child: Text(local ? context.l.custom : context.l.global,
           style: const TextStyle(fontSize: 10, color: Colors.white,
               fontWeight: FontWeight.w600)),
     );

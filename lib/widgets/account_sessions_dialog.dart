@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
 import 'error_dialog.dart';
@@ -20,9 +21,9 @@ class AccountSessionsDialog extends StatefulWidget {
   final Future<void> Function(String ref, String token) deleteOne;
   final Future<int> Function(List<String> refs, String token)? deleteMany;
   final Future<int> Function(String token) signOutAll;
-  final String signOutLabel;
+  final String? signOutLabel;
   final String signOutQuestion;
-  final String disconnectNote;
+  final String? disconnectNote;
   /// Shown in the Store column when a session has none (employees never do).
   final String noStoreText;
 
@@ -33,9 +34,9 @@ class AccountSessionsDialog extends StatefulWidget {
     required this.deleteOne,
     this.deleteMany,
     required this.signOutAll,
-    this.signOutLabel = 'Sign Out All',
+    this.signOutLabel,
     required this.signOutQuestion,
-    this.disconnectNote = 'That session will be signed out and need to log in again.',
+    this.disconnectNote,
     this.noStoreText = '—',
   });
 
@@ -94,7 +95,7 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: danger
                 ? FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error)
@@ -127,31 +128,31 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _disconnect(String ref) async {
-    if (!await _confirm('Disconnect session?', widget.disconnectNote, 'Disconnect')) return;
+    if (!await _confirm(context.l.disconnectQ, (widget.disconnectNote ?? context.l.sessionEndsNote), context.l.disconnect)) return;
     await _run((t) => widget.deleteOne(ref, t));
   }
 
   Future<void> _disconnectSelected() async {
     final refs = _selected.toList();
-    if (!await _confirm('Disconnect selected sessions?',
-        'Disconnect ${refs.length} session(s)? ${widget.disconnectNote}', 'Disconnect')) {
+    if (!await _confirm(context.l.disconnectSelectedQ,
+        '${context.l.disconnectCount('${refs.length}')} ${widget.disconnectNote ?? context.l.sessionEndsNote}', context.l.disconnect)) {
       return;
     }
     await _run((t) async {
       final n = await widget.deleteMany!(refs, t);
-      if (mounted) _toast('Disconnected $n session(s).');
+      if (mounted) _toast(context.l.disconnectedCount('$n'));
       _selected.clear();
     });
   }
 
   Future<void> _signOutAll() async {
-    if (!await _confirm(widget.signOutLabel, widget.signOutQuestion, widget.signOutLabel,
+    if (!await _confirm((widget.signOutLabel ?? context.l.signOutAll), widget.signOutQuestion, (widget.signOutLabel ?? context.l.signOutAll),
         danger: false)) {
       return;
     }
     await _run((t) async {
       final n = await widget.signOutAll(t);
-      if (mounted) _toast(n > 0 ? 'Signed out $n session(s).' : 'No other active sessions.');
+      if (mounted) _toast(n > 0 ? context.l.signedOutCount('$n') : context.l.noOtherSessions);
     });
   }
 
@@ -168,7 +169,7 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
         child: _sessions == null
             ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
             : _sessions!.isEmpty
-                ? const Padding(padding: EdgeInsets.all(16), child: Text('No active sessions.'))
+                ? Padding(padding: EdgeInsets.all(16), child: Text(context.l.noActiveSessions))
                 : ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: dialogHeight),
                     child: SingleChildScrollView(
@@ -198,13 +199,13 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
                                             }),
                                   ),
                                 ),
-                              const DataColumn(label: Text('')),
-                              const DataColumn(label: Text('Device')),
-                              const DataColumn(label: Text('Store')),
-                              const DataColumn(label: Text('App Version')),
-                              const DataColumn(label: Text('Created')),
-                              const DataColumn(label: Text('Last Seen')),
-                              const DataColumn(label: Text('')),
+                              DataColumn(label: Text(''.toUpperCase())),
+                              DataColumn(label: Text(context.l.device.toUpperCase())),
+                              DataColumn(label: Text(context.l.store.toUpperCase())),
+                              DataColumn(label: Text(context.l.appVersion.toUpperCase())),
+                              DataColumn(label: Text(context.l.created.toUpperCase())),
+                              DataColumn(label: Text(context.l.lastSeenTitle.toUpperCase())),
+                              DataColumn(label: Text(''.toUpperCase())),
                             ],
                             rows: _sessions!.map((s) {
                               final ref = s['ref'].toString();
@@ -214,7 +215,7 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
                                   : '—';
                               final lastSeen = s['lastSeenAt'] != null
                                   ? _dtFmt.format(DateTime.parse(s['lastSeenAt'].toString()).toLocal())
-                                  : 'Never used';
+                                  : context.l.neverUsed;
                               return DataRow(cells: [
                                 if (bulk)
                                   DataCell(Checkbox(
@@ -230,9 +231,9 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
                                             }),
                                   )),
                                 DataCell(isCurrent
-                                    ? const _Badge('This session', Colors.green)
+                                    ? _Badge(context.l.thisSession, Colors.green)
                                     : s['latest'] == true
-                                        ? const _Badge('Latest', Colors.blue)
+                                        ? _Badge(context.l.latest, Colors.blue)
                                         : const SizedBox.shrink()),
                                 DataCell(Text(sessionInfoText(s['info']))),
                                 DataCell(Text(s['storeName']?.toString() ?? widget.noStoreText)),
@@ -244,7 +245,7 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
                                     ? const SizedBox.shrink()
                                     : IconButton(
                                         icon: Icon(Icons.link_off, size: 18, color: scheme.error),
-                                        tooltip: 'Disconnect',
+                                        tooltip: context.l.disconnect,
                                         onPressed: _busy ? null : () => _disconnect(ref),
                                       )),
                               ]);
@@ -260,14 +261,14 @@ class _AccountSessionsDialogState extends State<AccountSessionsDialog> {
           TextButton.icon(
             onPressed: _busy || _selected.isEmpty ? null : _disconnectSelected,
             icon: const Icon(Icons.link_off, size: 16),
-            label: Text('Disconnect Selected${_selected.isEmpty ? '' : ' (${_selected.length})'}'),
+            label: Text(context.l.disconnectSelected(_selected.isEmpty ? '' : ' (${_selected.length})')),
           ),
         TextButton.icon(
           onPressed: _busy || (_sessions?.isEmpty ?? true) ? null : _signOutAll,
           icon: const Icon(Icons.logout, size: 16),
-          label: Text(widget.signOutLabel),
+          label: Text((widget.signOutLabel ?? context.l.signOutAll)),
         ),
-        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.l.close)),
       ],
     );
   }

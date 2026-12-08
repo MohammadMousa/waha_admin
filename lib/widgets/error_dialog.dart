@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
+
 /// Blocking error dialog: the user must click OK, so an error can't be missed
 /// the way a toast can (human lead's UI/UX rule, 2026-09-25). Use this for
 /// every error; toasts are only for harmless success notices.
 Future<void> showErrorDialog(BuildContext context, String message,
-    {String title = 'Error'}) {
+    {String? title}) {
   final scheme = Theme.of(context).colorScheme;
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
       icon: Icon(Icons.error_outline, color: scheme.error, size: 32),
-      title: Text(title),
+      title: Text(title ?? ctx.l.error),
       content: SelectableText(message),
       actions: [
-        FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l.ok)),
       ],
     ),
   );

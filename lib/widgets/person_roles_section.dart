@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/role_labels.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/branch_group.dart';
 import '../models/role.dart';
 import '../models/store.dart';
@@ -19,12 +21,12 @@ class PersonRolesSection extends StatefulWidget {
   final int? personId;
   final List<RoleAssignment>? pending;
 
-  /// False disables "Add role" (shown with [disabledHint]).
+  /// False disables context.l.addRole (shown with [disabledHint]).
   final bool canAdd;
   final String? disabledHint;
 
   /// Line shown above the list.
-  final String note;
+  final String? note;
   const PersonRolesSection({
     super.key,
     required this.kind,
@@ -32,7 +34,7 @@ class PersonRolesSection extends StatefulWidget {
     this.pending,
     this.canAdd = true,
     this.disabledHint,
-    this.note = 'Permissions add up across all roles.',
+    this.note,
   });
 
   @override
@@ -42,19 +44,19 @@ class PersonRolesSection extends StatefulWidget {
 /// Gives the roles chosen on a new person's form. Returns an error text naming
 /// every role the server refused, or null when all were given.
 Future<String?> givePendingRoles(
-    String kind, int personId, List<RoleAssignment> pending, String token) async {
+    String kind, int personId, List<RoleAssignment> pending, String token,
+    AppLocalizations l) async {
   final failures = <String>[];
   for (final a in pending) {
     try {
       await ApiClient().addPersonRole(kind, personId,
           roleId: a.roleId, scopeType: a.scopeType, scopeId: a.scopeId, token: token);
     } on ApiException catch (e) {
-      failures.add('${a.roleName ?? 'Role #${a.roleId}'}: ${e.message}');
+      failures.add('${a.roleName ?? l.roleNumber('${a.roleId}')}: ${e.message}');
     }
   }
   if (failures.isEmpty) return null;
-  return 'The account was saved, but these roles could not be given. '
-      'Open it again to add them.\n${failures.join('\n')}';
+  return '${l.rolesNotGiven}\n${failures.join('\n')}';
 }
 
 // These can never be given through the roles calls.
@@ -113,13 +115,13 @@ class _PersonRolesSectionState extends State<PersonRolesSection> {
   String _scopeLabel(RoleAssignment a) {
     switch (a.scopeType) {
       case 'COMPANY':
-        return 'Company';
+        return context.l.company;
       case 'BRANCH_GROUP':
         final g = _groups.where((g) => g.id == a.scopeId);
-        return 'Branch group: ${g.isEmpty ? '#${a.scopeId}' : g.first.name}';
+        return context.l.scopeGroup(g.isEmpty ? '#${a.scopeId}' : g.first.name);
       default:
         final s = _stores.where((s) => s.id == a.scopeId);
-        return 'Branch: ${s.isEmpty ? '#${a.scopeId}' : s.first.name}';
+        return context.l.storeScopeBranch(s.isEmpty ? '#${a.scopeId}' : s.first.name);
     }
   }
 
@@ -190,13 +192,13 @@ class _PersonRolesSectionState extends State<PersonRolesSection> {
       children: [
         Row(children: [
           Expanded(
-            child: Text(widget.note,
+            child: Text(widget.note ?? context.l.permissionsAddUp,
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           ),
           OutlinedButton.icon(
             onPressed: widget.canAdd ? _add : null,
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add role'),
+            label: Text(context.l.addRole),
           ),
         ]),
         if (!widget.canAdd && widget.disabledHint != null)
@@ -208,8 +210,8 @@ class _PersonRolesSectionState extends State<PersonRolesSection> {
         const SizedBox(height: 8),
         if (list.isEmpty)
           Text(widget.personId == null
-                  ? 'No roles chosen. They are given when you save.'
-                  : 'No roles given yet.', style: TextStyle(color: scheme.outline))
+                  ? context.l.noRolesChosen
+                  : context.l.noRolesGiven, style: TextStyle(color: scheme.outline))
         else
           for (final a in list)
             Container(
@@ -223,7 +225,7 @@ class _PersonRolesSectionState extends State<PersonRolesSection> {
                 Expanded(
                   child: Text.rich(TextSpan(children: [
                     TextSpan(
-                        text: a.roleName ?? 'Role #${a.roleId}',
+                        text: a.roleName == null ? context.l.roleNumber('${a.roleId}') : roleDisplayName(context.l, a.roleName),
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     TextSpan(
                         text: '   ${_scopeLabel(a)}',
@@ -231,7 +233,7 @@ class _PersonRolesSectionState extends State<PersonRolesSection> {
                   ])),
                 ),
                 IconButton(
-                  tooltip: 'Take away',
+                  tooltip: context.l.takeAway,
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: () => _remove(a),
                 ),
@@ -275,7 +277,7 @@ class _AddRoleDialogState extends State<_AddRoleDialog> {
     final needsTarget = _scopeType != 'COMPANY';
     final ready = _roleId != null && (!needsTarget || _targetId != null);
     return AlertDialog(
-      title: const Text('Add role'),
+      title: Text(context.l.addRole),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -284,23 +286,23 @@ class _AddRoleDialogState extends State<_AddRoleDialog> {
             DropdownButtonFormField<int>(
               initialValue: _roleId,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Role'),
+              decoration: InputDecoration(labelText: context.l.role),
               items: [
                 for (final r in widget.roles)
-                  DropdownMenuItem(value: r.id, child: Text(r.name)),
+                  DropdownMenuItem(value: r.id, child: Text(roleDisplayName(context.l, r.name))),
               ],
               onChanged: (v) => setState(() => _roleId = v),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _scopeType,
-              decoration: const InputDecoration(labelText: 'Scope'),
+              decoration: InputDecoration(labelText: context.l.scope),
               items: [
                 if (widget.allowCompany)
-                  const DropdownMenuItem(value: 'COMPANY', child: Text('Company')),
+                  DropdownMenuItem(value: 'COMPANY', child: Text(context.l.company)),
                 if (widget.groups.isNotEmpty)
-                  const DropdownMenuItem(value: 'BRANCH_GROUP', child: Text('Branch group')),
-                const DropdownMenuItem(value: 'BRANCH', child: Text('Branch')),
+                  DropdownMenuItem(value: 'BRANCH_GROUP', child: Text(context.l.branchGroupScope)),
+                DropdownMenuItem(value: 'BRANCH', child: Text(context.l.branch)),
               ],
               onChanged: (v) => setState(() {
                 _scopeType = v!;
@@ -314,7 +316,7 @@ class _AddRoleDialogState extends State<_AddRoleDialog> {
                 initialValue: _targetId,
                 isExpanded: true,
                 decoration: InputDecoration(
-                    labelText: _scopeType == 'BRANCH' ? 'Branch' : 'Branch group',),
+                    labelText: _scopeType == 'BRANCH' ? context.l.branch : context.l.branchGroupScope,),
                 items: _scopeType == 'BRANCH'
                     ? [for (final s in widget.stores) DropdownMenuItem(value: s.id, child: Text(s.name))]
                     : [for (final g in widget.groups) DropdownMenuItem(value: g.id, child: Text(g.name))],
@@ -325,12 +327,12 @@ class _AddRoleDialogState extends State<_AddRoleDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
         FilledButton(
           onPressed: ready
               ? () => Navigator.pop(context, _NewAssignment(_roleId!, _scopeType, needsTarget ? _targetId! : 0))
               : null,
-          child: const Text('Add'),
+          child: Text(context.l.add),
         ),
       ],
     );

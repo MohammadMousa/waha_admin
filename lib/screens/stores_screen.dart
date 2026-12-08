@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -63,7 +64,7 @@ class _StoresScreenState extends State<StoresScreen> {
                     ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(_error!, style: TextStyle(color: scheme.error)),
                         const SizedBox(height: 16),
-                        FilledButton(onPressed: _load, child: const Text('Retry')),
+                        FilledButton(onPressed: _load, child: Text(context.l.retry)),
                       ]))
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,11 +73,11 @@ class _StoresScreenState extends State<StoresScreen> {
                             padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                             child: adaptiveRow(context,
                               children: [
-                                PageTitle('Stores'),
+                                PageTitle(context.l.navStores),
                                 const Spacer(),
                                 FilledButton.icon(
                                   icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('New Store'),
+                                  label: Text(context.l.newStore),
                                   onPressed: () => Navigator.of(context)
                                       .pushNamed(Routes.storeEdit, arguments: null)
                                       .then((r) { if (r == true && mounted) _load(); }),
@@ -123,7 +124,7 @@ class _StoresScreenState extends State<StoresScreen> {
                                             ),
                                             IconButton(
                                               icon: const Icon(Icons.edit_outlined),
-                                              tooltip: 'Edit store',
+                                              tooltip: context.l.editStoreTip,
                                               onPressed: () => Navigator.of(context)
                                                   .pushNamed(Routes.storeEdit, arguments: s)
                                                   .then((r) { if (r == true && mounted) _load(); }),
@@ -134,19 +135,19 @@ class _StoresScreenState extends State<StoresScreen> {
                                         Row(
                                           children: [
                                             _StoreActionBtn(
-                                              label: 'Categories',
+                                              label: context.l.navCategories,
                                               icon: Icons.category_outlined,
                                               onTap: () => Navigator.of(context)
                                                   .pushNamed(Routes.categories, arguments: s),
                                             ),
                                             _StoreActionBtn(
-                                              label: 'Payment',
+                                              label: context.l.payment,
                                               icon: Icons.payment_outlined,
                                               onTap: () => Navigator.of(context)
                                                   .pushNamed(Routes.paymentMethods, arguments: s),
                                             ),
                                             _StoreActionBtn(
-                                              label: 'Landing',
+                                              label: context.l.landing,
                                               icon: Icons.web_outlined,
                                               onTap: () => Navigator.of(context)
                                                   .pushNamed(Routes.landingEditor, arguments: s),

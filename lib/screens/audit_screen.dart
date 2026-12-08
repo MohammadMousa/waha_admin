@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/pill_tabs.dart';
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -25,36 +28,39 @@ class AuditScreen extends StatefulWidget {
   State<AuditScreen> createState() => _AuditScreenState();
 }
 
-const _actions = <String, String>{
-  '': 'All actions',
-  'SETTING_CHANGED': 'Setting changed',
-  'CACHE_CLEARED': 'Cache cleared',
-  'CACHE_SAVED': 'Cache saved',
-  'LOCKOUTS_CLEARED': 'Lockouts cleared',
-  'AUDIT_ROW_DELETED': 'Audit row deleted',
-  'AUDIT_CLEARED': 'Audit cleared',
-  'AUDIT_ROWS_DELETED': 'Audit rows deleted',
-  'CREATE': 'Created',
-  'UPDATE': 'Updated',
-  'ENABLE': 'Enabled',
-  'DISABLE': 'Disabled',
-  'DELETE': 'Deleted',
-  'ROLE_CREATED': 'Role created',
-  'ROLE_UPDATED': 'Role updated',
-  'ROLE_DELETED': 'Role deleted',
-  'ROLE_ASSIGNED': 'Role assigned',
-  'ROLE_UNASSIGNED': 'Role unassigned',
-  'CLEANUP_RUN': 'Cleanup run',
-  'PROFILE_UPDATED': 'Profile updated',
-  'AVATAR_UPDATED': 'Photo changed',
-  'AVATAR_REMOVED': 'Photo removed',
-};
+const _actions = <String>['', 'SETTING_CHANGED', 'CACHE_CLEARED', 'CACHE_SAVED', 'LOCKOUTS_CLEARED', 'AUDIT_ROW_DELETED', 'AUDIT_CLEARED', 'AUDIT_ROWS_DELETED', 'CREATE', 'UPDATE', 'ENABLE', 'DISABLE', 'DELETE', 'ROLE_CREATED', 'ROLE_UPDATED', 'ROLE_DELETED', 'ROLE_ASSIGNED', 'ROLE_UNASSIGNED', 'CLEANUP_RUN', 'PROFILE_UPDATED', 'AVATAR_UPDATED', 'AVATAR_REMOVED'];
+
+String? _knownAction(AppLocalizations l, String key) => switch (key) {
+      '' => l.allActions,
+      'SETTING_CHANGED' => l.actSettingChanged,
+      'CACHE_CLEARED' => l.actCacheCleared,
+      'CACHE_SAVED' => l.actCacheSaved,
+      'LOCKOUTS_CLEARED' => l.actLockoutsCleared,
+      'AUDIT_ROW_DELETED' => l.actRowDeleted,
+      'AUDIT_CLEARED' => l.actAuditCleared,
+      'AUDIT_ROWS_DELETED' => l.actRowsDeleted,
+      'CREATE' => l.actCreated,
+      'UPDATE' => l.actUpdated,
+      'ENABLE' => l.actEnabled,
+      'DISABLE' => l.actDisabled,
+      'DELETE' => l.actDeleted,
+      'ROLE_CREATED' => l.actRoleCreated,
+      'ROLE_UPDATED' => l.actRoleUpdated,
+      'ROLE_DELETED' => l.actRoleDeleted,
+      'ROLE_ASSIGNED' => l.actRoleAssigned,
+      'ROLE_UNASSIGNED' => l.actRoleUnassigned,
+      'CLEANUP_RUN' => l.actCleanupRun,
+      'PROFILE_UPDATED' => l.actProfileUpdated,
+      'AVATAR_UPDATED' => l.actPhotoChanged,
+      'AVATAR_REMOVED' => l.actPhotoRemoved,
+      _ => null,
+    };
 
 /// Known actions get a readable name; unknown ones are tidied (CLEANUP_RUN -> Cleanup run).
-String _actionLabel(Object? a) {
+String _actionLabel(AppLocalizations l, Object? a) {
   final key = a?.toString() ?? '';
   if (key.isEmpty) return '—';
-  final known = _actions[key];
+  final known = _knownAction(l, key);
   if (known != null) return known;
   final t = key.replaceAll('_', ' ').toLowerCase();
   return t[0].toUpperCase() + t.substring(1);
@@ -71,15 +77,16 @@ const _systemOnlyActions = {
 };
 
 const _defaultTypes = ['SYSTEM', 'OFFER', 'COUPON', 'ROLE', 'USER'];
-const _typeLabels = {
-  'SYSTEM': 'System',
-  'OFFER': 'Offers',
-  'COUPON': 'Coupons',
-  'ROLE': 'Roles',
-  'USER': 'Accounts',
-  'WASTE': 'Wastes',
-  'ORDER': 'Orders',
-};
+String? _typeLabel(AppLocalizations l, Object? type) => switch (type) {
+      'SYSTEM' => l.navSystem,
+      'OFFER' => l.navOffers,
+      'COUPON' => l.navCoupons,
+      'ROLE' => l.navRoles,
+      'USER' => l.navAccounts,
+      'WASTE' => l.navWastes,
+      'ORDER' => l.navOrders,
+      _ => null,
+    };
 
 class _AuditScreenState extends State<AuditScreen> {
   static const _pageSize = 50;
@@ -162,7 +169,7 @@ class _AuditScreenState extends State<AuditScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       setState(() { _error = e.message; _loading = false; });
     } catch (e) {
-      if (mounted) setState(() { _error = 'Could not load: $e'; _loading = false; });
+      if (mounted) setState(() { _error = context.l.couldNotLoad('$e'); _loading = false; });
     }
   }
 
@@ -177,7 +184,7 @@ class _AuditScreenState extends State<AuditScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Request failed: $e');
+      if (mounted) showErrorDialog(context, context.l.requestFailed('$e'));
     }
   }
 
@@ -188,7 +195,7 @@ class _AuditScreenState extends State<AuditScreen> {
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
@@ -201,8 +208,8 @@ class _AuditScreenState extends State<AuditScreen> {
   }
 
   Future<void> _deleteRow(Map<String, dynamic> row) async {
-    if (!await _confirm('Delete audit row?',
-        'Delete row #${row['id']} (${row['action']})? This is recorded in the audit.', 'Delete')) {
+    if (!await _confirm(context.l.deleteAuditRowQ,
+        context.l.deleteRowBody('${row['id']}', '${row['action']}'), context.l.delete)) {
       return;
     }
     final id = (row['id'] as num).toInt();
@@ -213,8 +220,8 @@ class _AuditScreenState extends State<AuditScreen> {
 
   Future<void> _deleteSelected() async {
     final ids = _selected.toList();
-    if (!await _confirm('Delete audit rows?',
-        'Delete ${ids.length} selected row(s)? This is recorded in the audit.', 'Delete')) {
+    if (!await _confirm(context.l.deleteAuditRowsQ,
+        context.l.deleteRowsBody('${ids.length}'), context.l.delete)) {
       return;
     }
     await _write((t) async {
@@ -246,7 +253,7 @@ class _AuditScreenState extends State<AuditScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(_actionLabel(r['action'])),
+        title: Text(_actionLabel(context.l, r['action'])),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -254,14 +261,14 @@ class _AuditScreenState extends State<AuditScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('${r['actorName'] ?? '—'}  ·  ${r['target'] ?? '—'}  ·  ${r['ip'] ?? '—'}'),
-                block('Old value', r['oldValue']),
-                block('New value', r['newValue']),
-                block('Details', r['details']),
+                block(context.l.oldValue, r['oldValue']),
+                block(context.l.newValue, r['newValue']),
+                block(context.l.details, r['details']),
               ],
             ),
           ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.close))],
       ),
     );
   }
@@ -271,13 +278,13 @@ class _AuditScreenState extends State<AuditScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(_shared ? 'Clear audit (${_scopeLabel(_scope)})' : 'Clear audit'),
+        title: Text(_shared ? context.l.clearAuditScope(_scopeLabel(_scope)) : context.l.clearAudit),
         children: [
           SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, 'all'), child: const Text('Clear everything')),
+              onPressed: () => Navigator.pop(ctx, 'all'), child: Text(context.l.clearEverything)),
           SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, 'before'),
-              child: const Text('Clear entries before a date…')),
+              child: Text(context.l.clearBefore)),
         ],
       ),
     );
@@ -289,11 +296,11 @@ class _AuditScreenState extends State<AuditScreen> {
       before = _dateFmt.format(d);
     }
     if (!await _confirm(
-        'Clear audit?',
+        context.l.clearAuditQ,
         before == null
-            ? 'Delete ALL audit entries? One entry is kept saying who cleared it.'
-            : 'Delete all audit entries before $before? One entry is kept saying who cleared it.',
-        'Clear audit')) {
+            ? context.l.clearAllBody
+            : context.l.clearBeforeBody('$before'),
+        context.l.clearAudit)) {
       return;
     }
     await _write((t) async {
@@ -302,13 +309,13 @@ class _AuditScreenState extends State<AuditScreen> {
           : await ApiClient().clearSystemAudit(t, before: before);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Deleted ${fmtCount(n)} entries.')));
+            .showSnackBar(SnackBar(content: Text(context.l.deletedEntries(fmtCount(n)))));
       }
       _page = 0;
     });
   }
 
-  static String _scopeLabel(String s) => switch (s) {
+  String _scopeLabel(String s) => switch (s) {
         'SYSTEM' => 'system',
         'ORGANIZATION' => 'organizations',
         _ => 'all',
@@ -368,16 +375,15 @@ class _AuditScreenState extends State<AuditScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Audit'),
+                      PageTitle(context.l.navAudit),
                       const Spacer(),
-                      IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
-                      const SizedBox(width: 8),
+                      PageRefresh(onPressed: _load),
                       if (_isSuper && _selected.isNotEmpty) ...[
                         FilledButton.icon(
                           style: FilledButton.styleFrom(backgroundColor: scheme.error),
                           onPressed: _deleteSelected,
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          label: Text('Delete selected (${_selected.length})'),
+                          label: Text(context.l.deleteSelected('${_selected.length}')),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -385,7 +391,7 @@ class _AuditScreenState extends State<AuditScreen> {
                         style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
                         onPressed: _clearAudit,
                         icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                        label: const Text('Clear audit'),
+                        label: Text(context.l.clearAudit),
                       ),
                     ],
                   ),
@@ -398,25 +404,11 @@ class _AuditScreenState extends State<AuditScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (_shared && _isSuper)
-                        SegmentedButton<String>(
-                          showSelectedIcon: false,
-                          style: ButtonStyle(
-                            minimumSize: const WidgetStatePropertyAll(Size(0, kWahaFilterControlHeight)),
-                            maximumSize: const WidgetStatePropertyAll(Size(double.infinity, kWahaFilterControlHeight)),
-                            padding: const WidgetStatePropertyAll(kWahaFilterControlPadding),
-                            textStyle: const WidgetStatePropertyAll(
-                                TextStyle(fontSize: kWahaFilterControlFontSize)),
-                            shape: WidgetStatePropertyAll(
-                                RoundedRectangleBorder(borderRadius: kWahaFilterControlRadius)),
-                          ),
-                          segments: const [
-                            ButtonSegment(value: 'ALL', label: Text('All')),
-                            ButtonSegment(value: 'SYSTEM', label: Text('System')),
-                            ButtonSegment(value: 'ORGANIZATION', label: Text('Organization')),
-                          ],
-                          selected: {_scope},
-                          onSelectionChanged: (v) {
-                            setState(() { _scope = v.first; _page = 0; });
+                        PillTabs<String>(
+                          tabs: [('ALL', context.l.all), ('SYSTEM', context.l.navSystem), ('ORGANIZATION', context.l.organization)],
+                          selected: _scope,
+                          onSelected: (v) {
+                            setState(() { _scope = v; _page = 0; });
                             _load();
                           },
                         ),
@@ -424,9 +416,9 @@ class _AuditScreenState extends State<AuditScreen> {
                           context.read<AuthState>().organizations.length > 1)
                         WahaFilterDropdown<int?>(
                           value: _orgId,
-                          hint: 'All organizations',
+                          hint: context.l.allOrganizations,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('All organizations')),
+                            DropdownMenuItem(value: null, child: Text(context.l.allOrganizations)),
                             for (final o in context.read<AuthState>().organizations)
                               DropdownMenuItem(value: o.id, child: Text(o.name)),
                           ],
@@ -435,30 +427,30 @@ class _AuditScreenState extends State<AuditScreen> {
                       if (_shared)
                         WahaFilterDropdown<String?>(
                           value: _type,
-                          hint: 'All types',
+                          hint: context.l.allTypesLower,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('All types')),
+                            DropdownMenuItem(value: null, child: Text(context.l.allTypesLower)),
                             // System entries are for super admins only.
                             for (final t in _types)
                               if (_isSuper || t != 'SYSTEM')
-                                DropdownMenuItem(value: t, child: Text(_typeLabels[t] ?? t)),
+                                DropdownMenuItem(value: t, child: Text(_typeLabel(context.l, t) ?? t)),
                           ],
                           onChanged: (v) { setState(() { _type = v; _page = 0; }); _load(); },
                         ),
                       WahaFilterDropdown<String?>(
                         value: _action,
-                        hint: 'All actions',
+                        hint: context.l.allActions,
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('All actions')),
-                          for (final e in _actions.entries)
-                            if (e.key.isNotEmpty && (_isSuper || !_systemOnlyActions.contains(e.key)))
-                              DropdownMenuItem(value: e.key, child: Text(e.value)),
+                          DropdownMenuItem(value: null, child: Text(context.l.allActions)),
+                          for (final a in _actions)
+                            if (a.isNotEmpty && (_isSuper || !_systemOnlyActions.contains(a)))
+                              DropdownMenuItem(value: a, child: Text(_knownAction(context.l, a) ?? a)),
                         ],
                         onChanged: (v) { setState(() { _action = v; _page = 0; }); _load(); },
                       ),
                       WahaSearchField(
                         controller: _actorCtrl,
-                        hintText: 'Actor',
+                        hintText: context.l.actor,
                         width: 180,
                         onSubmitted: () { _page = 0; _load(); },
                         onClear: () { _page = 0; _load(); },
@@ -486,6 +478,7 @@ class _AuditScreenState extends State<AuditScreen> {
 
   Widget _table(ColorScheme scheme) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -493,32 +486,32 @@ class _AuditScreenState extends State<AuditScreen> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: _items.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No audit entries.')))
+          ? Center(child: Padding(padding: EdgeInsets.all(32), child: Text(context.l.noAudit)))
           : Column(
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, constraints) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: constraints.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                             columnSpacing: 20,
                             horizontalMargin: 20,
                             headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
                             showCheckboxColumn: _isSuper && _shared,
                             columns: [
-                              _col('Time', 'createdAt'),
-                              if (_shared) _col('Type', 'entityType'),
-                              _col('Actor', 'actorName'),
-                              _col('Action', 'action'),
-                              _col('Target', 'target'),
-                              const DataColumn(label: Text('Old value')),
-                              const DataColumn(label: Text('New value')),
-                              const DataColumn(label: Text('Details')),
-                              const DataColumn(label: Text('IP')),
-                              const DataColumn(label: Text('')),
+                              _col(context.l.time, 'createdAt'),
+                              if (_shared) _col(context.l.type, 'entityType'),
+                              _col(context.l.actor, 'actorName'),
+                              _col(context.l.action, 'action'),
+                              _col(context.l.target, 'target'),
+                              DataColumn(label: Text(context.l.oldValue.toUpperCase())),
+                              DataColumn(label: Text(context.l.newValue.toUpperCase())),
+                              DataColumn(label: Text(context.l.details.toUpperCase())),
+                              DataColumn(label: Text(context.l.ip.toUpperCase())),
+                              DataColumn(label: Text(''.toUpperCase())),
                             ],
                             rows: [
                               for (final r in _sortedItems)
@@ -535,9 +528,9 @@ class _AuditScreenState extends State<AuditScreen> {
                                       ? _dtFmt.format(DateTime.parse(r['createdAt'].toString()).toLocal())
                                       : '—')),
                                   if (_shared)
-                                    DataCell(Text(_typeLabels[r['entityType']] ?? r['entityType']?.toString() ?? '—')),
+                                    DataCell(Text(_typeLabel(context.l, r['entityType']) ?? r['entityType']?.toString() ?? '—')),
                                   DataCell(Text(r['actorName']?.toString() ?? '—')),
-                                  DataCell(Text(_actionLabel(r['action']))),
+                                  DataCell(Text(_actionLabel(context.l, r['action']))),
                                   DataCell(Text(r['target']?.toString() ?? '—')),
                                   DataCell(_clip(r['oldValue'])),
                                   DataCell(_clip(r['newValue'])),
@@ -546,13 +539,13 @@ class _AuditScreenState extends State<AuditScreen> {
                                   DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                                     IconButton(
                                       icon: const Icon(Icons.visibility_outlined, size: 18),
-                                      tooltip: 'View',
+                                      tooltip: context.l.view,
                                       onPressed: () => _showRow(r),
                                     ),
                                     if (_isSuper)
                                       IconButton(
                                         icon: Icon(Icons.delete_outline, size: 18, color: scheme.error),
-                                        tooltip: 'Delete',
+                                        tooltip: context.l.delete,
                                         onPressed: () => _deleteRow(r),
                                       ),
                                   ])),
@@ -568,7 +561,7 @@ class _AuditScreenState extends State<AuditScreen> {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      Text('${fmtCount(_total)} entries',
+                      Text(showingText(context, _page, _pageSize, _total),
                           style: TextStyle(fontSize: 12, color: scheme.outline)),
                       const Spacer(),
                       WahaPaginationBar(

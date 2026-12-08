@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -22,7 +23,7 @@ import '../widgets/waha_date_picker.dart';
 
 /// Add / edit one coupon, or create a batch of coupons that share one
 /// configuration. Pass `couponId` to edit; without it the screen offers a
-/// "Single coupon" / "Batch of coupons" switch.
+/// context.l.singleCoupon / context.l.batchOfCoupons switch.
 class CouponFormScreen extends StatefulWidget {
   final int? couponId;
   final bool startInBatch;
@@ -186,13 +187,13 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
       if (file == null || bytes == null || !mounted) return;
       final text = readCodesFile(file.name, bytes);
       if (text.isEmpty) {
-        showErrorDialog(context, 'No codes found in "${file.name}".');
+        showErrorDialog(context, context.l.noCodesInFile(file.name));
         return;
       }
       final current = _codesCtrl.text.trim();
       _codesCtrl.text = current.isEmpty ? text : '$current\n$text';
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Could not read the file: $e');
+      if (mounted) showErrorDialog(context, context.l.fileReadFailed('$e'));
     }
   }
 
@@ -230,7 +231,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
       if (_randomCodes) {
         final count = int.tryParse(_countCtrl.text.trim());
         if (count == null || count < 1 || count > _maxBatch) {
-          showErrorDialog(context, 'How many must be between 1 and $_maxBatch.');
+          showErrorDialog(context, context.l.howManyRange('$_maxBatch'));
           return;
         }
         body['count'] = count;
@@ -238,12 +239,12 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
       } else {
         final a = _analyseCodes();
         final problems = <String>[
-          if (a.codes.isEmpty) 'Add at least one code.',
+          if (a.codes.isEmpty) context.l.addOneCode,
           if (a.codes.length > _maxBatch)
-            'A batch holds up to $_maxBatch codes; you have ${fmtCount(a.codes.length)}. Split it into several batches.',
+            context.l.batchTooBig('$_maxBatch', fmtCount(a.codes.length)),
           if (a.invalid.isNotEmpty)
-            'Invalid codes (2–50 letters, digits, dot, dash or underscore):\n${a.invalid.join(', ')}',
-          if (a.duplicates.isNotEmpty) 'Repeated codes:\n${a.duplicates.join(', ')}',
+            '${context.l.invalidCodes}\n${a.invalid.join(', ')}',
+          if (a.duplicates.isNotEmpty) '${context.l.repeatedCodes}\n${a.duplicates.join(', ')}',
         ];
         if (problems.isNotEmpty) {
           showErrorDialog(context, problems.join('\n\n'));
@@ -275,7 +276,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showErrorDialog(context, 'Request failed: $e');
+      showErrorDialog(context, context.l.requestFailed('$e'));
     }
   }
 
@@ -284,7 +285,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final title = _isEdit ? 'Edit coupon' : (_batch ? 'New batch of coupons' : 'New coupon');
+    final title = _isEdit ? context.l.editCoupon : (_batch ? context.l.newBatch : context.l.newCoupon);
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
       body: Row(
@@ -302,7 +303,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
                           children: [
                             IconButton(
                               icon: const Icon(Icons.arrow_back),
-                              tooltip: 'Back',
+                              tooltip: context.l.back,
                               onPressed: _saving ? null : () => Navigator.pop(context),
                             ),
                             const SizedBox(width: 8),
@@ -314,7 +315,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
                             const Spacer(),
                             TextButton(
                                 onPressed: _saving ? null : () => Navigator.pop(context),
-                                child: const Text('Cancel')),
+                                child: Text(context.l.cancel)),
                             const SizedBox(width: 8),
                             FilledButton.icon(
                               onPressed: _saving ? null : _save,
@@ -322,7 +323,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
                                   ? const SizedBox(
                                       width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                                   : const Icon(Icons.check),
-                              label: Text(_batch ? 'Create coupons' : (_isEdit ? 'Save changes' : 'Create coupon')),
+                              label: Text(_batch ? context.l.createCoupons : (_isEdit ? context.l.saveChanges : context.l.createCoupon)),
                             ),
                           ],
                         ),
@@ -417,9 +418,9 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
           spacing: 32,
           runSpacing: 8,
           children: [
-            _stat('Paid orders', fmtCount(_usage!['paidUses'])),
-            _stat('Pending orders', fmtCount(_usage!['pendingOrders'])),
-            _stat('Discount given (excl. VAT)', fmtMoney(_usage!['totalDiscountGiven'])),
+            _stat(context.l.paidOrders, fmtCount(_usage!['paidUses'])),
+            _stat(context.l.pendingOrders, fmtCount(_usage!['pendingOrders'])),
+            _stat(context.l.discountGivenExclVat, fmtMoney(_usage!['totalDiscountGiven'])),
           ],
         ),
       );
@@ -434,12 +435,12 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
 
   // Code(s)
   Widget _codeSection(ColorScheme scheme) {
-    return _section(scheme, _batch ? 'Codes' : 'Code', [
+    return _section(scheme, _batch ? context.l.codes : context.l.code, [
       if (!_isEdit) ...[
         SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, icon: Icon(Icons.confirmation_number_outlined), label: Text('Single coupon')),
-            ButtonSegment(value: true, icon: Icon(Icons.library_add_outlined), label: Text('Batch of coupons')),
+          segments: [
+            ButtonSegment(value: false, icon: Icon(Icons.confirmation_number_outlined), label: Text(context.l.singleCoupon)),
+            ButtonSegment(value: true, icon: Icon(Icons.library_add_outlined), label: Text(context.l.batchOfCoupons)),
           ],
           selected: {_batch},
           onSelectionChanged: (s) => setState(() => _batch = s.first),
@@ -447,13 +448,13 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         _gap,
       ],
       if (!_batch)
-        _text(_codeCtrl, 'Code',
-            helper: '2–50 letters, digits, dot, dash or underscore. Not case sensitive; unique in your organization.')
+        _text(_codeCtrl, context.l.code,
+            helper: context.l.codeHelp)
       else ...[
         SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, icon: Icon(Icons.edit_note), label: Text('My own codes')),
-            ButtonSegment(value: true, icon: Icon(Icons.auto_awesome_outlined), label: Text('Random codes')),
+          segments: [
+            ButtonSegment(value: false, icon: Icon(Icons.edit_note), label: Text(context.l.ownCodes)),
+            ButtonSegment(value: true, icon: Icon(Icons.auto_awesome_outlined), label: Text(context.l.randomCodes)),
           ],
           selected: {_randomCodes},
           onSelectionChanged: (s) => setState(() => _randomCodes = s.first),
@@ -461,27 +462,27 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         _gap,
         if (_randomCodes)
           _row([
-            _text(_countCtrl, 'How many', digits: true, helper: '1 to $_maxBatch'),
-            _text(_prefixCtrl, 'Prefix', helper: 'Optional, e.g. SUMMER- before each random code'),
+            _text(_countCtrl, context.l.howMany, digits: true, helper: context.l.oneToMax('$_maxBatch')),
+            _text(_prefixCtrl, context.l.prefix, helper: context.l.prefixHelp),
           ])
         else ...[
-          _text(_codesCtrl, 'Codes',
+          _text(_codesCtrl, context.l.codes,
               maxLines: null,
-              helper: 'Separate codes with commas, spaces or new lines, or import a file. Up to $_maxBatch codes.'),
+              helper: context.l.codesHelp('$_maxBatch')),
           const SizedBox(height: 8),
           Row(
             children: [
               OutlinedButton.icon(
                 onPressed: _importFile,
                 icon: const Icon(Icons.upload_file, size: 18),
-                label: const Text('Import CSV, TXT or XLSX'),
+                label: Text(context.l.importCsvTxtXlsx),
               ),
               const SizedBox(width: 8),
               if (_codesCtrl.text.isNotEmpty)
                 TextButton.icon(
                   onPressed: () => _codesCtrl.clear(),
                   icon: const Icon(Icons.clear, size: 18),
-                  label: const Text('Clear'),
+                  label: Text(context.l.clear),
                 ),
             ],
           ),
@@ -490,78 +491,78 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         ],
       ],
       _gap,
-      _text(_nameCtrl, 'Name',
+      _text(_nameCtrl, context.l.name,
           helper: _batch
-              ? 'Optional label shown on reports; every coupon in the batch gets it.'
-              : 'Optional label shown on reports and receipts.'),
+              ? context.l.batchNameHelp
+              : context.l.couponNameHelp),
     ]);
   }
 
   Widget _codesSummary(ColorScheme scheme) {
     final a = _analyseCodes();
     final problems = <String>[
-      if (a.codes.length > _maxBatch) 'More than $_maxBatch codes',
-      if (a.invalid.isNotEmpty) '${fmtCount(a.invalid.length)} invalid: ${a.invalid.take(20).join(', ')}${a.invalid.length > 20 ? '…' : ''}',
-      if (a.duplicates.isNotEmpty) '${fmtCount(a.duplicates.length)} repeated: ${a.duplicates.take(20).join(', ')}${a.duplicates.length > 20 ? '…' : ''}',
+      if (a.codes.length > _maxBatch) context.l.moreThanMax('$_maxBatch'),
+      if (a.invalid.isNotEmpty) context.l.invalidCount(fmtCount(a.invalid.length), '${a.invalid.take(20).join(', ')}${a.invalid.length > 20 ? '…' : ''}'),
+      if (a.duplicates.isNotEmpty) context.l.repeatedCount(fmtCount(a.duplicates.length), '${a.duplicates.take(20).join(', ')}${a.duplicates.length > 20 ? '…' : ''}'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${fmtCount(a.codes.length)} codes', style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(context.l.codesCount(fmtCount(a.codes.length)), style: const TextStyle(fontWeight: FontWeight.w600)),
         for (final p in problems) Text(p, style: TextStyle(color: scheme.error, fontSize: 12)),
       ],
     );
   }
 
   // Discount
-  Widget _discountSection(ColorScheme scheme) => _section(scheme, 'Discount', [
+  Widget _discountSection(ColorScheme scheme) => _section(scheme, context.l.discount, [
         _row([
           DropdownButtonFormField<String>(
             initialValue: _mode,
-            decoration: const InputDecoration(labelText: 'Discount type'),
-            items: const [
-              DropdownMenuItem(value: 'PERCENTAGE', child: Text('Percentage')),
-              DropdownMenuItem(value: 'AMOUNT', child: Text('Fixed amount')),
+            decoration: InputDecoration(labelText: context.l.discountType),
+            items: [
+              DropdownMenuItem(value: 'PERCENTAGE', child: Text(context.l.percentage)),
+              DropdownMenuItem(value: 'AMOUNT', child: Text(context.l.fixedAmount)),
             ],
             onChanged: (v) => setState(() => _mode = v ?? 'PERCENTAGE'),
           ),
-          _text(_valueCtrl, _mode == 'PERCENTAGE' ? 'Percentage (1–100)' : 'Amount', money: true),
+          _text(_valueCtrl, _mode == 'PERCENTAGE' ? context.l.percentRange : context.l.amount, money: true),
         ]),
         _gap,
         _row([
-          _text(_maxDiscountCtrl, 'Max discount per order', money: true, helper: 'Empty = no cap'),
+          _text(_maxDiscountCtrl, context.l.maxDiscountPerOrder, money: true, helper: context.l.emptyNoCap),
           const SizedBox.shrink(),
         ]),
       ]);
 
   // Products and branches
-  Widget _scopeSection(ColorScheme scheme) => _section(scheme, 'Where it works', [
+  Widget _scopeSection(ColorScheme scheme) => _section(scheme, context.l.whereItWorks, [
         _row([
           DropdownButtonFormField<String>(
             initialValue: _type,
             decoration: InputDecoration(
-              labelText: 'Applies to',
-              helperText: _isEdit ? 'Cannot change after creation.' : null,
+              labelText: context.l.appliesTo,
+              helperText: _isEdit ? context.l.cannotChangeLater : null,
             ),
-            items: const [
-              DropdownMenuItem(value: 'GLOBAL', child: Text('Whole order')),
-              DropdownMenuItem(value: 'PRODUCT', child: Text('Selected products')),
+            items: [
+              DropdownMenuItem(value: 'GLOBAL', child: Text(context.l.wholeOrder)),
+              DropdownMenuItem(value: 'PRODUCT', child: Text(context.l.selectedProducts)),
             ],
             onChanged: _isEdit ? null : (v) => setState(() => _type = v ?? 'GLOBAL'),
           ),
           DropdownButtonFormField<String>(
             initialValue: _storeScope,
-            decoration: const InputDecoration(labelText: 'Branches'),
-            items: const [
-              DropdownMenuItem(value: 'ALL', child: Text('All branches')),
-              DropdownMenuItem(value: 'SOME', child: Text('Selected branches')),
+            decoration: InputDecoration(labelText: context.l.branches),
+            items: [
+              DropdownMenuItem(value: 'ALL', child: Text(context.l.allBranches)),
+              DropdownMenuItem(value: 'SOME', child: Text(context.l.selectedBranches)),
             ],
             onChanged: (v) => setState(() => _storeScope = v ?? 'ALL'),
           ),
         ]),
         if (_type == 'PRODUCT') ...[
           _gap,
-          const Text('Products', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(context.l.navProducts, style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           if (_products.isNotEmpty)
             Wrap(
@@ -576,7 +577,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
           ProductSearchField(
             key: ValueKey(_productFieldKey),
             width: 360,
-            hintText: 'Search product to add…',
+            hintText: context.l.searchProductToAdd,
             onSearch: (query) async {
               final token = context.read<AuthState>().token;
               if (token == null) return [];
@@ -594,7 +595,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         ],
         if (_storeScope == 'SOME') ...[
           _gap,
-          const Text('Branches', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(context.l.branches, style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -623,7 +624,7 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: label,
-            helperText: 'Empty = no ${start ? 'start' : 'end'} date',
+            helperText: start ? context.l.noStartDate : context.l.noEndDate,
             suffixIcon: value == null
                 ? const Icon(Icons.calendar_today_outlined, size: 18)
                 : IconButton(
@@ -635,40 +636,40 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         ),
       );
 
-  Widget _validitySection(ColorScheme scheme) => _section(scheme, 'Validity', [
-        _row([_dateField('Starts', _starts, true), _dateField('Expires', _expires, false)]),
+  Widget _validitySection(ColorScheme scheme) => _section(scheme, context.l.validity, [
+        _row([_dateField(context.l.starts, _starts, true), _dateField(context.l.expires, _expires, false)]),
       ]);
 
   Widget _limitsSection(ColorScheme scheme) => _section(
         scheme,
-        'Limits',
+        context.l.limits,
         [
           _row([
-            _text(_maxInvoicesCtrl, 'Max invoices in total', digits: true, helper: 'Paid orders using this coupon'),
-            _text(_maxInvoicesPerUserCtrl, 'Max invoices per user', digits: true),
+            _text(_maxInvoicesCtrl, context.l.maxInvoicesTotal, digits: true, helper: context.l.maxInvoicesHelp),
+            _text(_maxInvoicesPerUserCtrl, context.l.maxInvoicesPerUser, digits: true),
           ]),
           _gap,
           _row([
-            _text(_maxAmountCtrl, 'Max discount given in total', money: true, helper: 'Excludes VAT'),
-            _text(_maxAmountPerUserCtrl, 'Max discount given per user', money: true),
+            _text(_maxAmountCtrl, context.l.maxAmountTotal, money: true, helper: context.l.excludesVat),
+            _text(_maxAmountPerUserCtrl, context.l.maxAmountPerUser, money: true),
           ]),
           _gap,
           _row([
-            _text(_minOrderCtrl, 'Minimum order amount', money: true),
+            _text(_minOrderCtrl, context.l.minOrderAmount, money: true),
             const SizedBox.shrink(),
           ]),
         ],
-        hint: 'Leave a limit empty for no limit.',
+        hint: context.l.emptyNoLimit,
       );
 
-  Widget _optionsSection(ColorScheme scheme) => _section(scheme, 'Options', [
+  Widget _optionsSection(ColorScheme scheme) => _section(scheme, context.l.options, [
         DropdownButtonFormField<int?>(
           initialValue: _employeeId,
           isExpanded: true,
-          decoration: const InputDecoration(
-              labelText: 'Employee', helperText: 'Optional: credit the coupon to one employee in reports'),
+          decoration: InputDecoration(
+              labelText: context.l.employee, helperText: context.l.employeeCreditHelp),
           items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('None')),
+            DropdownMenuItem<int?>(value: null, child: Text(context.l.none)),
             for (final e in _employees) DropdownMenuItem<int?>(value: e.id, child: Text(e.displayName)),
           ],
           onChanged: (v) => setState(() => _employeeId = v),
@@ -676,14 +677,14 @@ class _CouponFormScreenState extends State<CouponFormScreen> {
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Allow together with automatic offers'),
-          subtitle: const Text('When off, the coupon is refused on orders that already get an offer.'),
+          title: Text(context.l.allowWithOffers),
+          subtitle: Text(context.l.allowWithOffersHelp),
           value: _stacking,
           onChanged: (v) => setState(() => _stacking = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Enabled'),
+          title: Text(context.l.enabled),
           value: _enabled,
           onChanged: (v) => setState(() => _enabled = v),
         ),
@@ -700,7 +701,7 @@ class _CreatedDialog extends StatelessWidget {
     final codes = created.map((c) => c['code'].toString()).toList();
     final text = codes.join('\n');
     return AlertDialog(
-      title: Text('${fmtCount(codes.length)} coupons created'),
+      title: Text(context.l.couponsCreated(fmtCount(codes.length))),
       content: SizedBox(
         width: 480,
         height: 360,
@@ -709,12 +710,12 @@ class _CreatedDialog extends StatelessWidget {
       actions: [
         TextButton.icon(
           icon: const Icon(Icons.copy, size: 18),
-          label: const Text('Copy all'),
+          label: Text(context.l.copyAll),
           onPressed: () => Clipboard.setData(ClipboardData(text: text)),
         ),
         TextButton.icon(
           icon: const Icon(Icons.download, size: 18),
-          label: const Text('Download CSV'),
+          label: Text(context.l.downloadCsv),
           onPressed: () {
             final url = html.Url.createObjectUrlFromBlob(
                 html.Blob(['code\n$text\n'], 'text/csv;charset=utf-8'));
@@ -724,7 +725,7 @@ class _CreatedDialog extends StatelessWidget {
             html.Url.revokeObjectUrl(url);
           },
         ),
-        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+        FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.l.done)),
       ],
     );
   }

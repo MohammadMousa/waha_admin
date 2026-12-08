@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/payment_method.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -65,7 +66,7 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
       final stores = await ApiClient().getStoresForPicker(token);
       final slug = stores.firstOrNull?.orgSlug;
       if (slug == null) {
-        if (mounted) showErrorDialog(context, 'No organization found to browse images from.');
+        if (mounted) showErrorDialog(context, context.l.noOrgForImages);
         return;
       }
       if (!mounted) return;
@@ -95,7 +96,7 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
     if (token == null) return;
     final sort = int.tryParse(_sort.text.trim());
     if (sort == null) {
-      showErrorDialog(context, 'Sort order must be a whole number.');
+      showErrorDialog(context, context.l.sortOrderWhole);
       return;
     }
     final body = <String, dynamic>{};
@@ -127,12 +128,11 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Change the provider?'),
-          content: Text('Kiosks and apps will switch this method from ${_m.provider} '
-              'to $_provider at their next sync. A wrong choice can stop payments.'),
+          title: Text(context.l.changeProviderQ),
+          content: Text(context.l.providerChangeBody(_m.provider, '$_provider')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Change')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.change)),
           ],
         ),
       );
@@ -169,7 +169,7 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
                   ),
                   child: Row(children: [
                     BackButton(onPressed: () => Navigator.of(context).pop(false)),
-                    Text('Edit Payment Method',
+                    Text(context.l.editPaymentMethod,
                         style: Theme.of(context)
                             .textTheme
                             .headlineSmall
@@ -180,7 +180,7 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
                       child: _saving
                           ? const SizedBox(
                               width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Save'),
+                          : Text(context.l.save),
                     ),
                   ]),
                 ),
@@ -212,42 +212,42 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
                               OutlinedButton.icon(
                                 onPressed: _saving ? null : _pickIcon,
                                 icon: const Icon(Icons.image_outlined),
-                                label: const Text('Change icon'),
+                                label: Text(context.l.changeIcon),
                               ),
                               const SizedBox(width: 8),
                               if (_iconId != null)
                                 TextButton(
                                     onPressed: _saving ? null : _clearIcon,
-                                    child: const Text('Clear')),
+                                    child: Text(context.l.clear)),
                             ]),
                             const SizedBox(height: 4),
-                            Text('The icon is saved right away. Cleared = the kiosk uses its built-in icon.',
+                            Text(context.l.iconSavedNow,
                                 style: TextStyle(fontSize: 12, color: scheme.outline)),
                             const SizedBox(height: 20),
                             TextFormField(
                               initialValue: _m.key,
                               enabled: false,
-                              decoration: const InputDecoration(
-                                  labelText: 'Key (cannot be changed)'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.keyFixed),
                             ),
                             const SizedBox(height: 16),
                             TextField(
                               controller: _nameEn,
-                              decoration: const InputDecoration(
-                                  labelText: 'Name (English)'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.nameEnglish),
                             ),
                             const SizedBox(height: 16),
                             TextField(
                               controller: _nameAr,
                               textDirection: TextDirection.rtl,
-                              decoration: const InputDecoration(
-                                  labelText: 'Name (Arabic)'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.nameArabic),
                             ),
                             const SizedBox(height: 16),
                             DropdownButtonFormField<String>(
                               initialValue: _provider,
-                              decoration: const InputDecoration(
-                                  labelText: 'Provider'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.provider),
                               items: [
                                 for (final p in _providers) DropdownMenuItem(value: p, child: Text(p)),
                               ],
@@ -258,12 +258,12 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
                               TextField(
                                 controller: _url,
                                 keyboardType: TextInputType.url,
-                                decoration: const InputDecoration(
-                                    labelText: 'Payment URL (https://…)',),
+                                decoration: InputDecoration(
+                                    labelText: context.l.paymentUrl,),
                               ),
                             ],
                             const SizedBox(height: 16),
-                            Text('Available in', style: Theme.of(context).textTheme.labelLarge),
+                            Text(context.l.availableIn, style: Theme.of(context).textTheme.labelLarge),
                             const SizedBox(height: 4),
                             Wrap(spacing: 8, children: [
                               for (final mode in _modes)
@@ -279,19 +279,19 @@ class _PaymentMethodEditScreenState extends State<PaymentMethodEditScreen> {
                             TextField(
                               controller: _sort,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                  labelText: 'Sort order'),
+                              decoration: InputDecoration(
+                                  labelText: context.l.sortOrder),
                             ),
                             const SizedBox(height: 8),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Works offline'),
+                              title: Text(context.l.worksOffline),
                               value: _offline,
                               onChanged: (v) => setState(() => _offline = v),
                             ),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Active'),
+                              title: Text(context.l.active),
                               value: _active,
                               onChanged: (v) => setState(() => _active = v),
                             ),

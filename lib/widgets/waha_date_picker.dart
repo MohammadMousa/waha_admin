@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../l10n/l10n_ext.dart';
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ class _SingleDatePickerDialogState extends State<_SingleDatePickerDialog> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
               child: WahaDateChip(
-                label: 'Date',
+                label: context.l.date,
                 date: _selected,
                 selected: true,
                 onTap: () {},
@@ -145,7 +146,7 @@ class _RangeDatePickerDialogState extends State<_RangeDatePickerDialog> {
                 children: [
                   Expanded(
                     child: WahaDateChip(
-                      label: 'From',
+                      label: context.l.from,
                       date: _start,
                       selected: true,
                       onTap: () {},
@@ -156,7 +157,7 @@ class _RangeDatePickerDialogState extends State<_RangeDatePickerDialog> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: WahaDateChip(
-                      label: 'To',
+                      label: context.l.to,
                       date: _end,
                       selected: true,
                       onTap: () {},
@@ -245,7 +246,7 @@ class WahaDateChip extends StatelessWidget {
   final DateTime date;
   final bool selected;
   final VoidCallback onTap;
-  static final _fmt = DateFormat('MMM d, yyyy');
+  static final _fmt = DateFormat('yyyy-MM-dd');
 
   const WahaDateChip({
     super.key,
@@ -399,9 +400,9 @@ class _Actions extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            TextButton(onPressed: onCancel, child: const Text('Cancel')),
+            TextButton(onPressed: onCancel, child: Text(context.l.cancel)),
             const SizedBox(width: 8),
-            FilledButton(onPressed: onApply, child: const Text('Apply')),
+            FilledButton(onPressed: onApply, child: Text(context.l.apply)),
           ],
         ),
       );

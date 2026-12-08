@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/branch_names.dart';
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/employee.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -29,7 +33,7 @@ class InventoryWastesScreen extends StatefulWidget {
   State<InventoryWastesScreen> createState() => _InventoryWastesScreenState();
 }
 
-class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
+class _InventoryWastesScreenState extends State<InventoryWastesScreen> with FollowsBranch {
   static const _pageSize = 20;
   static final _dateFmt = DateFormat('yyyy-MM-dd');
   static final _dtFmt = DateFormat('yyyy-MM-dd HH:mm');
@@ -60,6 +64,14 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
   // Local sort over the loaded page.
   int _sortCol = 1;
   bool _sortAsc = false;
+
+  @override
+  void applyBranch(int? id) => _branchId = id;
+
+  @override
+  void reloadForBranch() {
+    _refilter(() {});
+  }
 
   @override
   void initState() {
@@ -139,15 +151,18 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
   // ---- labels ----
   String _reasonLabel(String? code) {
     for (final r in _reasons) {
-      if (r['code'] == code) return (r['nameEn'] ?? code ?? '').toString();
+      if (r['code'] == code) return _reasonName(r);
     }
     return code ?? '—';
   }
 
+  String _reasonName(Map<String, dynamic> r) => parseLocalizedName(
+      {'en': r['nameEn'], 'ar': r['nameAr']}, fallback: '${r['code'] ?? ''}');
+
   String _branchLabel(Map<String, dynamic> s) {
     final id = (s['id'] as num?)?.toInt();
     final dn = _storesById[id]?.displayName;
-    return dn?['en'] ?? dn?['ar'] ?? s['name']?.toString() ?? '';
+    return parseLocalizedName(dn, fallback: s['name']?.toString() ?? '');
   }
 
   String _employeeLabel(Employee e) {
@@ -222,7 +237,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => WasteRecordScreen(
         branches: [for (final s in _branches) WasteChoice((s['id'] as num).toInt(), _branchLabel(s))],
-        reasons: [for (final r in _reasons) WasteChoice(r['code'].toString(), (r['nameEn'] ?? r['code']).toString())],
+        reasons: [for (final r in _reasons) WasteChoice(r['code'].toString(), _reasonName(r))],
         employees: [for (final e in _employees) WasteChoice(e.id, _employeeLabel(e))],
       ),
     ));
@@ -252,6 +267,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
   // ---- build ----
   @override
   Widget build(BuildContext context) {
+    watchBranches(context);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
@@ -267,7 +283,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(_error!, style: TextStyle(color: scheme.error)),
                         const SizedBox(height: 16),
-                        FilledButton(onPressed: _load, child: const Text('Retry')),
+                        FilledButton(onPressed: _load, child: Text(context.l.retry)),
                       ]))
                     : LayoutBuilder(builder: (context, c) {
                         final narrow = MediaQuery.sizeOf(context).width < kNarrowWidth;
@@ -294,7 +310,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
 
   Widget _header(ColorScheme scheme, {bool narrow = false}) {
     final auth = context.watch<AuthState>();
-    final title = PageTitle('Inventory Wastes');
+    final title = PageTitle(context.l.navWastes);
     final actions = <Widget>[
         if (_loading)
           const Padding(
@@ -304,13 +320,13 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         MenuAnchor(
           menuChildren: [
             MenuItemButton(onPressed: () => _export('csv'), child: const Text('CSV')),
-            MenuItemButton(onPressed: () => _export('xlsx'), child: const Text('Excel (.xlsx)')),
+            MenuItemButton(onPressed: () => _export('xlsx'), child: Text(context.l.excelFile)),
           ],
           builder: (_, ctrl, __) => OutlinedButton.icon(
             icon: _exporting
                 ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.download_outlined, size: 16),
-            label: const Text('Export'),
+            label: Text(context.l.export),
             onPressed: _exporting ? null : () => ctrl.isOpen ? ctrl.close() : ctrl.open(),
           ),
         ),
@@ -318,12 +334,11 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         if (auth.canCreateWastes) ...[
           FilledButton.icon(
             icon: const Icon(Icons.add, size: 16),
-            label: const Text('Record waste'),
+            label: Text(context.l.recordWaste),
             onPressed: _record,
           ),
-          const SizedBox(width: 8),
         ],
-        IconButton(icon: const Icon(Icons.refresh_outlined), tooltip: 'Refresh', onPressed: _load),
+        PageRefresh(onPressed: _load),
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(pagePad(context), 20, pagePad(context), 0),
@@ -338,7 +353,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
   }
 
   Widget _filterToggle(ColorScheme scheme) {
-    final active = [_branchId, _reason, _employeeId, _range, _productId].where((e) => e != null).length +
+    final active = [_reason, _employeeId, _range, _productId].where((e) => e != null).length +
         (_searchCtrl.text.trim().isEmpty ? 0 : 1);
     return Padding(
       padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
@@ -346,7 +361,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         alignment: Alignment.centerLeft,
         child: OutlinedButton.icon(
           icon: Icon(_showFilters ? Icons.expand_less : Icons.filter_list, size: 16),
-          label: Text(active > 0 ? 'Filters ($active)' : 'Filters'),
+          label: Text(active > 0 ? context.l.filtersCount('$active') : context.l.filters),
           onPressed: () => setState(() => _showFilters = !_showFilters),
         ),
       ),
@@ -360,7 +375,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
       padding: EdgeInsets.symmetric(horizontal: pagePad(context) - 4, vertical: 10),
       child: adaptiveRow(context, children: [
         Text(
-          _total == 0 ? 'No entries' : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_total)} entries',
+          _total == 0 ? context.l.noEntries : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_total)),
           style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
         ),
         const Spacer(),
@@ -387,7 +402,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
       child: Column(children: [
         if (_loading) const LinearProgressIndicator(),
         if (_items.isEmpty && !_loading)
-          const Padding(padding: EdgeInsets.all(32), child: Text('No wastes.')),
+          Padding(padding: EdgeInsets.all(32), child: Text(context.l.noWastes)),
         for (final r in _items)
           Card(
             margin: const EdgeInsets.only(bottom: 10),
@@ -410,15 +425,15 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
                         style: TextStyle(color: scheme.onSurfaceVariant))),
                     TextButton.icon(
                       icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('View'),
+                      label: Text(context.l.view),
                       onPressed: () => _openDetail(r),
                     ),
                   ]),
-                  kv('Branch', '${r['branchName'] ?? '—'}'),
-                  kv('Reason', _reasonLabel(r['reason']?.toString())),
-                  kv('Employee', '${r['employeeName'] ?? '—'}'),
-                  kv('Lines', fmtCount(r['itemCount'])),
-                  kv('Quantity', fmtCount(r['quantity'])),
+                  kv(context.l.branch, branchName(context, r['branchName']?.toString())),
+                  kv(context.l.reason, _reasonLabel(r['reason']?.toString())),
+                  kv(context.l.employee, '${r['employeeName'] ?? '—'}'),
+                  kv(context.l.lines, fmtCount(r['itemCount'])),
+                  kv(context.l.quantity, fmtCount(r['quantity'])),
                   const SizedBox(height: 4),
                 ]),
               ),
@@ -451,7 +466,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
     return Padding(
       padding: EdgeInsets.fromLTRB(pagePad(context), 14, pagePad(context), 0),
       child: Wrap(spacing: 10, runSpacing: 10, children: [
-        card('Total quantity', fmtCount(_summary['totalQuantity']), sub: 'All reasons'),
+        card(context.l.totalQuantityLower, fmtCount(_summary['totalQuantity']), sub: context.l.allReasonsSub),
         for (final r in byReason)
           card(_reasonLabel(r['reason']?.toString()), fmtCount(r['quantity']),
               sub: '${fmtCount(r['wastes'])} ${((r['wastes'] as num?) ?? 0) == 1 ? 'waste' : 'wastes'}'),
@@ -463,21 +478,11 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
     return Padding(
       padding: EdgeInsets.fromLTRB(pagePad(context), 14, pagePad(context), 12),
       child: Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        WahaFilterDropdown<int?>(
-          value: _branchId,
-          hint: 'All branches',
-          items: [
-            const DropdownMenuItem(value: null, child: Text('All branches')),
-            for (final s in _branches)
-              DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text(_branchLabel(s))),
-          ],
-          onChanged: (v) => _refilter(() => _branchId = v),
-        ),
         WahaFilterDropdown<String?>(
           value: _reason,
-          hint: 'All reasons',
+          hint: context.l.allReasonsSub,
           items: [
-            const DropdownMenuItem(value: null, child: Text('All reasons')),
+            DropdownMenuItem(value: null, child: Text(context.l.allReasonsSub)),
             for (final r in _reasons)
               DropdownMenuItem(value: r['code'].toString(), child: Text((r['nameEn'] ?? r['code']).toString())),
           ],
@@ -485,9 +490,9 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         ),
         WahaFilterDropdown<int?>(
           value: _employeeId,
-          hint: 'All employees',
+          hint: context.l.allEmployees,
           items: [
-            const DropdownMenuItem(value: null, child: Text('All employees')),
+            DropdownMenuItem(value: null, child: Text(context.l.allEmployees)),
             for (final e in _employees) DropdownMenuItem(value: e.id, child: Text(_employeeLabel(e))),
           ],
           onChanged: (v) => _refilter(() => _employeeId = v),
@@ -498,7 +503,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
           onClear: () => _refilter(() => _range = null),
         ),
         ProductSearchField(
-          hintText: 'Search product…',
+          hintText: context.l.searchProduct,
           onSearch: (q) async {
             final t = _token;
             return t == null ? [] : ApiClient().getAdminProducts(t, search: q);
@@ -508,7 +513,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         ),
         WahaSearchField(
           controller: _searchCtrl,
-          hintText: 'Waste no. or notes',
+          hintText: context.l.wasteSearch,
           width: 200,
           onSubmitted: () { _page = 0; _load(); },
           onClear: () { _page = 0; _load(); },
@@ -534,8 +539,10 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
   Widget _table(ColorScheme scheme) {
     final from = _page * _pageSize + 1;
     final to = ((_page + 1) * _pageSize).clamp(0, _total);
-    const labels = ['ID', 'Date', 'Branch', 'Reason', 'Employee', 'Created by', 'Lines', 'Quantity'];
+    final l = context.l;
+    final labels = [l.id, l.date, l.branch, l.reason, l.employee, l.createdBy, l.lines, l.quantity];
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -546,13 +553,13 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
         if (_loading) const LinearProgressIndicator(),
         Expanded(
           child: _items.isEmpty && !_loading
-              ? const Center(child: Text('No wastes.'))
+              ? Center(child: Text(context.l.noWastes))
               : LayoutBuilder(
-                  builder: (_, c) => SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
+                  builder: (_, c) => HScroll(
+                child: ConstrainedBox(
                       constraints: BoxConstraints(minWidth: c.maxWidth),
                       child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 14),
                         child: DataTable(
                           showCheckboxColumn: false,
                           columnSpacing: 18,
@@ -567,9 +574,9 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
                           rows: [
                             for (final r in _items)
                               DataRow(onSelectChanged: (_) => _openDetail(r), cells: [
-                                DataCell(Center(child: Text('#${r['id']}'))),
+                                DataCell(Center(child: Text('#${r['id']}', style: wahaIdStyle(context)))),
                                 DataCell(Center(child: Text(_dateOf(r['occurredAt'])))),
-                                DataCell(Center(child: Text('${r['branchName'] ?? '—'}'))),
+                                DataCell(Center(child: Text(branchName(context, r['branchName']?.toString())))),
                                 DataCell(Center(child: Text(_reasonLabel(r['reason']?.toString())))),
                                 DataCell(Center(child: Text('${r['employeeName'] ?? '—'}'))),
                                 DataCell(Center(child: Text('${r['createdByName'] ?? '—'}'))),
@@ -577,7 +584,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
                                 DataCell(Center(child: Text(fmtCount(r['quantity'])))),
                                 DataCell(TextButton.icon(
                                   icon: const Icon(Icons.visibility_outlined, size: 16),
-                                  label: const Text('View'),
+                                  label: Text(context.l.view),
                                   onPressed: () => _openDetail(r),
                                 )),
                               ]),
@@ -593,7 +600,7 @@ class _InventoryWastesScreenState extends State<InventoryWastesScreen> {
           padding: EdgeInsets.symmetric(horizontal: pagePad(context) - 4, vertical: 10),
           child: adaptiveRow(context, children: [
             Text(
-              _total == 0 ? 'No entries' : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_total)} entries',
+              _total == 0 ? context.l.noEntries : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_total)),
               style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
             const Spacer(),
@@ -631,26 +638,26 @@ class _WasteDetailDialog extends StatelessWidget {
         );
     final notes = waste['notes']?.toString() ?? '';
     return AlertDialog(
-      title: Text('Waste #${waste['id']}'),
+      title: Text(context.l.wasteNumber('${waste['id']}')),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            kv('Date', dateText),
-            kv('Branch', '${waste['branchName'] ?? '—'}'),
-            kv('Reason', reason),
-            kv('Employee', '${waste['employeeName'] ?? '—'}'),
-            kv('Created by', '${waste['createdByName'] ?? '—'}'),
-            kv('Created at', createdText),
-            if (notes.isNotEmpty) kv('Notes', notes),
+            kv(context.l.date, dateText),
+            kv(context.l.branch, branchName(context, waste['branchName']?.toString())),
+            kv(context.l.reason, reason),
+            kv(context.l.employee, '${waste['employeeName'] ?? '—'}'),
+            kv(context.l.createdBy, '${waste['createdByName'] ?? '—'}'),
+            kv(context.l.createdAt, createdText),
+            if (notes.isNotEmpty) kv(context.l.notes, notes),
             const SizedBox(height: 12),
             DataTable(
               columnSpacing: 16,
               horizontalMargin: 0,
-              columns: const [
-                DataColumn(label: Text('Barcode')),
-                DataColumn(label: Text('Product')),
-                DataColumn(label: Text('Qty'), numeric: true),
+              columns: [
+                DataColumn(label: Text(context.l.barcode.toUpperCase())),
+                DataColumn(label: Text(context.l.product.toUpperCase())),
+                DataColumn(label: Text(context.l.qty.toUpperCase()), numeric: true),
               ],
               rows: [
                 for (final i in items)
@@ -664,7 +671,7 @@ class _WasteDetailDialog extends StatelessWidget {
           ]),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.close))],
     );
   }
 }

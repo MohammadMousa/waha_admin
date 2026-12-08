@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -40,7 +42,10 @@ class _IntegrationLogsScreenState extends State<IntegrationLogsScreen> {
   static final _dtFmt = DateFormat('yyyy-MM-dd HH:mm');
   static const _statuses = [null, 'PENDING', 'DONE', 'FAILED', 'SYNCED', 'COMPLETED'];
   static const _types    = [null, 'ORDER', 'PRODUCT', 'CATEGORY', 'CATALOG_PULL'];
-  static const _cols = ['#ID', 'Type', 'Entity ID', 'Operation', 'Status', 'Attempts', 'Date', 'Details'];
+  List<String> get _cols {
+    final l = context.l;
+    return ['#ID', l.type, l.entityId, l.operation, l.status, l.attempts, l.date, l.details];
+  }
 
   @override
   void initState() {
@@ -165,7 +170,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
     // Mutable across rebuilds — must live outside the StatefulBuilder's
     // builder closure, not be redeclared inside it on every rebuild.
     var status = row['status']?.toString();
-    var text = row['last_error']?.toString() ?? '(no details recorded)';
+    var text = row['last_error']?.toString() ?? context.l.noDetails;
     var retrying = false;
     final canRetry = row['entity_type'] == 'ORDER';
     showDialog(
@@ -186,7 +191,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
               setSt(() {
                 status = result['status']?.toString();
                 text = status == 'DONE'
-                    ? 'Pushed to Odoo successfully.'
+                    ? context.l.pushedOk
                     : (result['error']?.toString() ?? text);
                 retrying = false;
               });
@@ -196,7 +201,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
               if (dialogCtx.mounted) await showErrorDialog(dialogCtx, e.message);
             } catch (e) {
               setSt(() => retrying = false);
-              if (dialogCtx.mounted) await showErrorDialog(dialogCtx, 'Retry failed: $e');
+              if (dialogCtx.mounted) await showErrorDialog(dialogCtx, context.l.retryFailed('$e'));
             }
           }
 
@@ -204,7 +209,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
             title: Row(children: [
               Icon(isFailed ? Icons.error_outline : Icons.info_outline, color: tone, size: 20),
               const SizedBox(width: 8),
-              Text('${isFailed ? 'Error' : 'Details'} — #${row['id']}',
+              Text('${isFailed ? 'Error' : context.l.details} — #${row['id']}',
                   style: const TextStyle(fontSize: 16)),
             ]),
             content: SizedBox(
@@ -244,12 +249,12 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
               if (canRetry && isFailed)
                 TextButton.icon(
                   icon: const Icon(Icons.replay, size: 16),
-                  label: const Text('Push Now'),
+                  label: Text(context.l.pushNow),
                   onPressed: retrying ? null : retry,
                 ),
               TextButton.icon(
                 icon: const Icon(Icons.download_outlined, size: 16),
-                label: const Text('Save .txt'),
+                label: Text(context.l.saveTxt),
                 onPressed: () {
                   _download('${isFailed ? 'error' : 'details'}_${row['id']}.txt', text,
                       'text/plain;charset=utf-8;');
@@ -257,17 +262,17 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
               ),
               TextButton.icon(
                 icon: const Icon(Icons.copy_outlined, size: 16),
-                label: const Text('Copy'),
+                label: Text(context.l.copy),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: text));
                   Navigator.pop(dialogCtx);
                   ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Copied to clipboard')));
+                    SnackBar(content: Text(context.l.copiedClipboard)));
                 },
               ),
               FilledButton(
                 onPressed: retrying ? null : () => Navigator.pop(dialogCtx),
-                child: const Text('Close'),
+                child: Text(context.l.close),
               ),
             ],
           );
@@ -309,7 +314,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle('Sync Logs'),
+            PageTitle(context.l.navSyncLogs),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -327,17 +332,12 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
             const SizedBox(width: 8),
             FilledButton.icon(
               icon: const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Export CSV'),
+              label: Text(context.l.exportCsv),
               onPressed: _items.isEmpty ? null : _exportCsv,
               style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
             ),
-            const SizedBox(width: 8),
-            IconButton(
-              icon: const Icon(Icons.refresh_outlined),
-              tooltip: 'Refresh',
-              onPressed: _loading ? null : () { _page = 0; _load(); },
-            ),
+            PageRefresh(onPressed: _loading ? null : () { _page = 0; _load(); }),
           ],
         ),
       );
@@ -349,15 +349,15 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
           runSpacing: 8,
           children: [
             _LogFilterDrop<String?>(
-              value: _entityType, hint: 'All Types',
+              value: _entityType, hint: context.l.allTypes,
               items: _types.map((t) => DropdownMenuItem(value: t,
-                  child: Text(t ?? 'All Types'))).toList(),
+                  child: Text(t ?? context.l.allTypes))).toList(),
               onChanged: (v) { setState(() { _entityType = v; _page = 0; }); _load(); },
             ),
             _LogFilterDrop<String?>(
-              value: _status, hint: 'All Statuses',
+              value: _status, hint: context.l.allStatuses,
               items: _statuses.map((s) => DropdownMenuItem(value: s,
-                  child: Text(s ?? 'All Statuses'))).toList(),
+                  child: Text(s ?? context.l.allStatuses))).toList(),
               onChanged: (v) { setState(() { _status = v; _page = 0; }); _load(); },
             ),
           ],
@@ -369,7 +369,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(_error!, style: TextStyle(color: scheme.error)),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _load, child: const Text('Retry')),
+        FilledButton(onPressed: _load, child: Text(context.l.retry)),
       ]));
     }
 
@@ -377,6 +377,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
     final to   = ((_page + 1) * _pageSize).clamp(0, _totalCount);
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 16, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -389,14 +390,14 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: _items.isEmpty && !_loading
-                ? Center(child: Text('No logs found',
+                ? Center(child: Text(context.l.noLogs,
                     style: TextStyle(color: scheme.outline)))
                 : LayoutBuilder(
-                    builder: (_, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, constraints) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: constraints.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                             columnSpacing: 16,
                             horizontalMargin: 20,
@@ -482,8 +483,8 @@ td{padding:5px 8px;border-bottom:1px solid #eee}
               children: [
                 Text(
                   _totalCount == 0
-                      ? 'No entries'
-                      : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_totalCount)} entries',
+                      ? context.l.noEntries
+                      : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),

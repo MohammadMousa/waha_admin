@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -75,7 +76,7 @@ class _LandingEditorScreenState extends State<LandingEditorScreen> {
       }
       // 404 or non-editor HTML = start blank
     } catch (e) {
-      if (mounted) setState(() => _error = 'Load error: $e');
+      if (mounted) setState(() => _error = context.l.loadError('$e'));
     }
     if (mounted) setState(() => _initializing = false);
   }
@@ -186,11 +187,11 @@ $slideHtml
 
   Future<void> _save() async {
     if (_slides.isEmpty) {
-      setState(() => _error = 'Add at least one image first.');
+      setState(() => _error = context.l.addImageFirst);
       return;
     }
     final token = context.read<AuthState>().token;
-    if (token == null) { setState(() => _error = 'Not authenticated.'); return; }
+    if (token == null) { setState(() => _error = context.l.notAuthenticated); return; }
 
     if (!_existingLoaded) {
       final exists = await _pageExistsOnServer();
@@ -199,12 +200,12 @@ $slideHtml
         final overwrite = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Replace existing page?'),
-            content: const Text(
-                'A landing page already exists. Saving will replace it permanently.'),
+            title: Text(context.l.replacePage),
+            content: Text(
+                context.l.replacePageBody),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replace')),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.replace)),
             ],
           ),
         );
@@ -226,7 +227,7 @@ $slideHtml
       if (!mounted) return;
       setState(() {
         _existingLoaded = true;
-        _savedMessage   = 'Saved — reload the kiosk to see changes.';
+        _savedMessage   = context.l.savedReloadKiosk;
       });
     } catch (e) {
       if (!mounted) return;
@@ -276,11 +277,11 @@ $slideHtml
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                       const SizedBox(width: 8),
-                      Text('Edit ${_pageKeyLabel(widget.pageKey)}',
+                      Text(context.l.editNamed(_pageKeyLabel(widget.pageKey)),
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(width: 8),
-                      Text('— ${widget.store?.label() ?? 'Global'}',
+                      Text('— ${widget.store?.label() ?? context.l.global}',
                           style: TextStyle(color: scheme.outline, fontSize: 14)),
                       const Spacer(),
                       if (!_initializing)
@@ -290,7 +291,7 @@ $slideHtml
                               ? const SizedBox(width: 18, height: 18,
                                   child: CircularProgressIndicator(strokeWidth: 2,
                                       color: Colors.white))
-                              : const Text('Save'),
+                              : Text(context.l.save),
                         ),
                     ],
                   ),
@@ -307,15 +308,15 @@ $slideHtml
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _SectionLabel('Display Mode'),
+                                  _SectionLabel(context.l.displayMode),
                                   const SizedBox(height: 8),
                                   Row(
                                     children: [
                                       Expanded(
                                         child: _ModeCard(
                                           icon: Icons.fullscreen_outlined,
-                                          title: 'Fullscreen',
-                                          subtitle: 'Covers entire screen, no app bar or navigation',
+                                          title: context.l.fullscreen,
+                                          subtitle: context.l.fullscreenHint,
                                           selected: _fullscreen,
                                           onTap: () => setState(() => _fullscreen = true),
                                         ),
@@ -324,8 +325,8 @@ $slideHtml
                                       Expanded(
                                         child: _ModeCard(
                                           icon: Icons.web_asset_outlined,
-                                          title: 'Embedded',
-                                          subtitle: 'Inside app frame with header and navigation',
+                                          title: context.l.embedded,
+                                          subtitle: context.l.embeddedHint,
                                           selected: !_fullscreen,
                                           onTap: () => setState(() => _fullscreen = false),
                                         ),
@@ -336,12 +337,12 @@ $slideHtml
 
                                   Row(
                                     children: [
-                                      _SectionLabel('Slides'),
+                                      _SectionLabel(context.l.slides),
                                       const Spacer(),
                                       TextButton.icon(
                                         icon: const Icon(Icons.add_photo_alternate_outlined,
                                             size: 18),
-                                        label: const Text('Add image'),
+                                        label: Text(context.l.addImage),
                                         onPressed: _addSlide,
                                       ),
                                     ],
@@ -360,7 +361,7 @@ $slideHtml
                                           Icon(Icons.image_outlined, size: 36,
                                               color: scheme.outlineVariant),
                                           const SizedBox(height: 8),
-                                          Text('No images yet — tap Add image',
+                                          Text(context.l.noImagesTapAdd,
                                               style: TextStyle(color: scheme.outline)),
                                         ]),
                                       ),
@@ -385,7 +386,7 @@ $slideHtml
                                     ),
 
                                   const SizedBox(height: 24),
-                                  _SectionLabel('Settings'),
+                                  _SectionLabel(context.l.settings),
                                   const SizedBox(height: 12),
                                   _SettingsCard(
                                     slideSec: _slideSec,
@@ -413,7 +414,7 @@ $slideHtml
 
                                   if (_slides.isNotEmpty) ...[
                                     const SizedBox(height: 24),
-                                    _SectionLabel('Preview — 9:16 aspect ratio'),
+                                    _SectionLabel(context.l.preview916),
                                     const SizedBox(height: 8),
                                     _ScreensaverPreview(slides: _slides),
                                   ],
@@ -432,10 +433,10 @@ $slideHtml
     );
   }
 
-  static String _pageKeyLabel(String key) => switch (key) {
-    'KIOSK_LANDING'    => 'Kiosk Landing',
-    'SHOPPING_LANDING' => 'Shopping Landing',
-    'CLIENT_LANDING'   => 'Client Landing',
+  String _pageKeyLabel(String key) => switch (key) {
+    'KIOSK_LANDING'    => context.l.pageKiosk,
+    'SHOPPING_LANDING' => context.l.pageShopping,
+    'CLIENT_LANDING'   => context.l.pageClient,
     _                  => key,
   };
 }
@@ -533,7 +534,7 @@ class _SlideRow extends StatelessWidget {
             ),
           ),
         ),
-        title: Text('Slide ${index + 1}',
+        title: Text(context.l.slideNumber('${index + 1}'),
             style: const TextStyle(fontWeight: FontWeight.w500)),
         subtitle: Text(slide.publicUrl, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11, color: scheme.outline)),
@@ -544,7 +545,7 @@ class _SlideRow extends StatelessWidget {
             const SizedBox(width: 4),
             IconButton(
               icon: Icon(Icons.close, color: scheme.error, size: 18),
-              onPressed: onDelete, tooltip: 'Remove',
+              onPressed: onDelete, tooltip: context.l.remove,
             ),
           ],
         ),
@@ -568,7 +569,7 @@ class _SettingsCard extends StatelessWidget {
       child: Column(
         children: [
           _SettingRow(
-            label: 'Slide duration', value: slideSec, unit: 'sec',
+            label: context.l.slideDuration, value: slideSec, unit: context.l.seconds,
             min: 2, max: 30, onChanged: onSlideSecChanged,
           ),
           const SizedBox(height: 12),
@@ -576,7 +577,7 @@ class _SettingsCard extends StatelessWidget {
             children: [
               Icon(Icons.shopping_cart_outlined, size: 16, color: scheme.outline),
               const SizedBox(width: 6),
-              Text('Tap anywhere → Cart',
+              Text(context.l.tapToCart,
                   style: TextStyle(fontSize: 12, color: scheme.outline)),
             ],
           ),
@@ -716,7 +717,7 @@ class _ScreensaverPreviewState extends State<_ScreensaverPreview> {
                           Icon(Icons.shopping_cart_outlined, size: 12,
                               color: Colors.white.withValues(alpha: 0.8)),
                           const SizedBox(width: 4),
-                          Text('tap → cart',
+                          Text(context.l.tapCartShort,
                               style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.8), fontSize: 10)),
                         ],

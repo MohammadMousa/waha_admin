@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'branch_picker.dart';
+import 'theme_icon.dart';
+import '../router/routes.dart';
+import '../l10n/l10n_ext.dart';
 import '../state/auth_state.dart';
+import '../state/locale_state.dart';
 import '../state/theme_state.dart';
 import 'admin_sidebar.dart';
 import 'command_palette.dart';
@@ -15,8 +20,13 @@ const double kNarrowWidth = 700;
 class ShellScope extends InheritedWidget {
   final ValueNotifier<String?> title;
   final ValueNotifier<String?> route;
+  final ValueNotifier<_RefreshEntry?> refresh;
   const ShellScope(
-      {super.key, required this.title, required this.route, required super.child});
+      {super.key,
+      required this.title,
+      required this.route,
+      required this.refresh,
+      required super.child});
 
   static ShellScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellScope>();
@@ -55,7 +65,50 @@ class PageTitle extends StatelessWidget {
   }
 }
 
-/// Wraps every signed-in screen: the maroon menu (pinned on wide screens, a
+typedef _RefreshEntry = ({_PageRefreshState owner, bool enabled});
+
+/// A screen's reload action. Inside the shell its button sits in the top bar;
+/// outside it (no shell) it is drawn in place.
+class PageRefresh extends StatefulWidget {
+  final VoidCallback? onPressed;
+  const PageRefresh({super.key, required this.onPressed});
+
+  @override
+  State<PageRefresh> createState() => _PageRefreshState();
+}
+
+class _PageRefreshState extends State<PageRefresh> {
+  ValueNotifier<_RefreshEntry?>? _slot;
+
+  @override
+  void dispose() {
+    final slot = _slot;
+    if (slot != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (slot.value?.owner == this) slot.value = null;
+      });
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _slot = ShellScope.maybeOf(context)?.refresh;
+    if (_slot == null) {
+      return IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: context.l.refresh,
+          onPressed: widget.onPressed);
+    }
+    // Reported while building, so the change waits for the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _slot!.value = (owner: this, enabled: widget.onPressed != null);
+    });
+    return const SizedBox.shrink();
+  }
+}
+
+/// Wraps every signed-in screen: the green menu (pinned on wide screens, a
 /// slide-out panel on phones) and the top bar.
 class AdaptiveShell extends StatefulWidget {
   final String currentRoute;
@@ -69,6 +122,8 @@ class AdaptiveShell extends StatefulWidget {
 class _AdaptiveShellState extends State<AdaptiveShell> {
   final _title = ValueNotifier<String?>(null);
   final _route = ValueNotifier<String?>(null);
+  // Not disposed: a screen may still clear it just after the shell is gone.
+  final _refresh = ValueNotifier<_RefreshEntry?>(null);
   final _scaffold = GlobalKey<ScaffoldState>();
 
   @override
@@ -115,6 +170,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           narrow: narrow,
           title: _title,
           route: _route,
+          refresh: _refresh,
           fallbackRoute: widget.currentRoute,
           onMenu: narrow ? () => _scaffold.currentState?.openDrawer() : toggleSidebar,
         ),
@@ -122,7 +178,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           child: MediaQuery.removePadding(
             context: context,
             removeTop: true,
-            child: ShellScope(title: _title, route: _route, child: widget.child),
+            child: ShellScope(
+                title: _title, route: _route, refresh: _refresh, child: widget.child),
           ),
         ),
       ],
@@ -142,16 +199,46 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   }
 }
 
+/// Height shared by every control in the top bar.
+const double kTopBarControl = 36;
+
+ButtonStyle topBarButtonStyle(ColorScheme scheme) => IconButton.styleFrom(
+      side: BorderSide(color: scheme.outlineVariant),
+      backgroundColor: scheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      fixedSize: const Size.square(kTopBarControl),
+      minimumSize: const Size.square(kTopBarControl),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    );
+
+/// Screens filtered by the branch picked in the top bar.
+const _branchRoutes = {
+  Routes.dashboard,
+  Routes.orders,
+  Routes.couponReport,
+  Routes.productsSales,
+  Routes.inventoryStock,
+  Routes.inventoryTransfers,
+  Routes.inventoryReturns,
+  Routes.inventoryVisits,
+  Routes.inventoryWastes,
+  Routes.missingProducts,
+};
+
 class _TopBar extends StatelessWidget {
   final bool narrow;
   final ValueNotifier<String?> title;
   final ValueNotifier<String?> route;
+  final ValueNotifier<_RefreshEntry?> refresh;
   final String fallbackRoute;
   final VoidCallback onMenu;
   const _TopBar({
     required this.narrow,
     required this.title,
     required this.route,
+    required this.refresh,
     required this.fallbackRoute,
     required this.onMenu,
   });
@@ -162,11 +249,7 @@ class _TopBar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final auth = context.watch<AuthState>();
     final dark = theme.brightness == Brightness.dark;
-    final outlined = IconButton.styleFrom(
-      side: BorderSide(color: scheme.outlineVariant),
-      backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    );
+    final outlined = topBarButtonStyle(scheme);
     return Material(
       color: scheme.surfaceContainerLowest,
       child: SafeArea(
@@ -182,8 +265,8 @@ class _TopBar extends StatelessWidget {
               builder: (_, collapsed, _) => IconButton(
                 style: outlined,
                 tooltip: narrow
-                    ? 'Menu'
-                    : (collapsed ? 'Expand menu' : 'Collapse menu'),
+                    ? context.l.menu
+                    : (collapsed ? context.l.expandMenu : context.l.collapseMenu),
                 icon: narrow
                     ? const Icon(Icons.menu, size: 20)
                     : _PanelIcon(collapsed: collapsed, color: scheme.onSurfaceVariant),
@@ -195,7 +278,7 @@ class _TopBar extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: Listenable.merge([title, route]),
                 builder: (_, _) => Text(
-                  title.value ?? navLabel(auth, route.value ?? fallbackRoute) ?? '',
+                  title.value ?? navLabel(auth, context.l, route.value ?? fallbackRoute) ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -203,9 +286,19 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
+            ValueListenableBuilder<String?>(
+              valueListenable: route,
+              builder: (_, current, _) =>
+                  _branchRoutes.contains(current ?? fallbackRoute)
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: BranchPicker(narrow: narrow),
+                        )
+                      : const SizedBox.shrink(),
+            ),
             if (narrow)
               IconButton(
-                tooltip: 'Search pages',
+                tooltip: context.l.searchPages,
                 icon: const Icon(Icons.search, size: 20),
                 onPressed: () => showCommandPalette(context),
               )
@@ -216,22 +309,71 @@ class _TopBar extends StatelessWidget {
                   backgroundColor: scheme.surface,
                   side: BorderSide(color: scheme.outlineVariant),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  minimumSize: const Size(0, kTopBarControl),
+                  maximumSize: const Size(double.infinity, kTopBarControl),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.standard,
                 ),
                 icon: const Icon(Icons.search, size: 18),
-                label: const Text('Search…   Ctrl K'),
+                label: Text(context.l.searchShortcut),
                 onPressed: () => showCommandPalette(context),
               ),
+            ValueListenableBuilder<_RefreshEntry?>(
+              valueListenable: refresh,
+              builder: (_, entry, _) => entry == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: IconButton(
+                        style: outlined,
+                        tooltip: context.l.refresh,
+                        icon: const Icon(Icons.refresh, size: 20),
+                        onPressed: entry.enabled
+                            ? () => entry.owner.widget.onPressed?.call()
+                            : null,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            LanguageButton(style: outlined),
             const SizedBox(width: 8),
             IconButton(
               style: outlined,
-              tooltip: dark ? 'Light mode' : 'Dark mode',
-              icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  size: 20),
+              tooltip: dark ? context.l.lightMode : context.l.darkMode,
+              icon: const ThemeIcon(),
               onPressed: () => context.read<ThemeState>().toggle(theme.brightness),
             ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Switches between English and Arabic; shows the language it switches to,
+/// written in that language.
+class LanguageButton extends StatelessWidget {
+  final ButtonStyle? style;
+  const LanguageButton({super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final arabic = context.watch<LocaleState>().isArabic;
+    return IconButton(
+      style: style,
+      tooltip: arabic ? 'English' : 'العربية',
+      icon: SizedBox.square(
+        dimension: 20,
+        child: Center(
+          child: Text(arabic ? 'EN' : 'AR',
+              style: TextStyle(
+                  fontSize: 12,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ),
+      ),
+      onPressed: () => context.read<LocaleState>().toggle(),
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/role_labels.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/role.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -69,8 +71,8 @@ class _RolesScreenState extends State<RolesScreen> {
     if (token == null) return;
     final done = await confirmAndDelete(
       context,
-      title: 'Delete role?',
-      message: 'Delete "${r.name}"? This cannot be undone.',
+      title: context.l.deleteRoleQ,
+      message: context.l.deleteNamedQ(r.name),
       action: () => ApiClient().deleteRole(r.id, token: token),
     );
     if (done) _load();
@@ -95,12 +97,12 @@ class _RolesScreenState extends State<RolesScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Roles'),
+                      PageTitle(context.l.navRoles),
                       const Spacer(),
                       if (canManage)
                         FilledButton.icon(
                           icon: const Icon(Icons.add, size: 18),
-                          label: const Text('New role'),
+                          label: Text(context.l.newRole),
                           onPressed: () => Navigator.of(context)
                               .pushNamed(Routes.roleEdit, arguments: null)
                               .then((_) => _load()),
@@ -116,10 +118,10 @@ class _RolesScreenState extends State<RolesScreen> {
                               child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Text(_error!, style: TextStyle(color: scheme.error)),
                               const SizedBox(height: 16),
-                              FilledButton(onPressed: _load, child: const Text('Retry')),
+                              FilledButton(onPressed: _load, child: Text(context.l.retry)),
                             ]))
                           : _roles == null || _roles!.isEmpty
-                              ? const Center(child: Text('No roles found.'))
+                              ? Center(child: Text(context.l.noRoles))
                               : RefreshIndicator(
                                   onRefresh: _load,
                                   child: CardGrid(
@@ -169,7 +171,7 @@ class _RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final kind = role.fixed ? 'Built-in · fixed' : role.builtIn ? 'Built-in' : 'Custom';
+    final kind = role.fixed ? context.l.builtInFixed : role.builtIn ? context.l.builtIn : context.l.custom;
     return FramedCard(
       onTap: onOpen,
       child: Row(
@@ -185,7 +187,7 @@ class _RoleCard extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Flexible(
-                    child: Text(role.name,
+                    child: Text(roleDisplayName(context.l, role.name),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   ),
@@ -200,15 +202,15 @@ class _RoleCard extends StatelessWidget {
                       style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 ],
                 const SizedBox(height: 6),
-                Text('${role.permissions.length} permissions · given to ${role.assignedCount}',
+                Text(context.l.permissionsGiven('${role.permissions.length}', '${role.assignedCount}'),
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
               ],
             ),
           ),
-          TextButton(onPressed: onOpen, child: Text(canEdit ? 'Edit' : 'View')),
+          TextButton(onPressed: onOpen, child: Text(canEdit ? context.l.edit : context.l.view)),
           if (canDelete)
             IconButton(
-              tooltip: 'Delete',
+              tooltip: context.l.delete,
               icon: Icon(Icons.delete_outline, color: scheme.error),
               onPressed: onDelete,
             ),

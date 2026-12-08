@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../services/api_client.dart';
 
 /// Deletes unpaid orders older than N days (optionally for one branch).
@@ -36,7 +37,7 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
 
   Future<void> _check() async {
     final d = _days;
-    if (d == null) { setState(() => _error = 'Enter a number of days (1 or more).'); return; }
+    if (d == null) { setState(() => _error = context.l.daysAtLeast1); return; }
     setState(() { _busy = true; _error = null; _result = null; _count = null; });
     try {
       final c = await ApiClient().countUnpaidOrders(widget.token, olderThanDays: d, branchId: _branchId);
@@ -60,7 +61,7 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
         setState(() {
           _deleted = _deleted || del > 0;
           _count = null;
-          _result = 'Deleted $del unpaid order(s)' + (skipped > 0 ? ', skipped $skipped (paid or payment in progress).' : '.');
+          _result = context.l.deletedUnpaid('$del') + (skipped > 0 ? context.l.skippedPaid('$skipped') : '.');
         });
       }
     } catch (e) {
@@ -74,20 +75,20 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: const Text('Delete unpaid orders'),
+      title: Text(context.l.deleteUnpaidTitle),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Deletes orders that were never paid. Paid orders are never deleted.'),
+            Text(context.l.deleteUnpaidBody),
             const SizedBox(height: 16),
             TextField(
               controller: _daysCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Older than (days)',
+              decoration: InputDecoration(
+                labelText: context.l.olderThanDays,
                 border: OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() { _count = null; _result = null; }),
@@ -95,9 +96,9 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
             const SizedBox(height: 12),
             DropdownButtonFormField<int?>(
               value: _branchId,
-              decoration: const InputDecoration(labelText: 'Branch', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: context.l.branch, border: OutlineInputBorder()),
               items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('All branches')),
+                DropdownMenuItem<int?>(value: null, child: Text(context.l.allBranches)),
                 for (final b in widget.branches) DropdownMenuItem<int?>(value: b.id, child: Text(b.label)),
               ],
               onChanged: _busy ? null : (v) => setState(() { _branchId = v; _count = null; _result = null; }),
@@ -107,8 +108,8 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
             if (_count != null)
               Text(
                 _count == 0
-                    ? 'No unpaid orders match.'
-                    : '$_count unpaid order(s) will be deleted. This cannot be undone.',
+                    ? context.l.noUnpaidMatch
+                    : context.l.unpaidWillDelete('$_count'),
                 style: TextStyle(fontWeight: FontWeight.w600, color: _count == 0 ? null : scheme.error),
               ),
             if (_result != null) Text(_result!, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -117,15 +118,15 @@ class _DeleteUnpaidOrdersDialogState extends State<DeleteUnpaidOrdersDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _deleted), child: const Text('Close')),
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _deleted), child: Text(context.l.close)),
         if (_count != null && _count! > 0)
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: scheme.error),
             onPressed: _busy ? null : _delete,
-            child: Text('Delete $_count'),
+            child: Text(context.l.deleteCount('$_count')),
           )
         else
-          FilledButton(onPressed: _busy ? null : _check, child: const Text('Check count')),
+          FilledButton(onPressed: _busy ? null : _check, child: Text(context.l.checkCount)),
       ],
     );
   }

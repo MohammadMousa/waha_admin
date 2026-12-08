@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/pill_tabs.dart';
+import '../widgets/branch_names.dart';
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -25,13 +30,9 @@ class MissingProductsScreen extends StatefulWidget {
   State<MissingProductsScreen> createState() => _MissingProductsScreenState();
 }
 
-const _statusFilters = <String, String>{
-  'open': 'Still missing',
-  'created': 'Created since',
-  'all': 'All',
-};
+const _statusFilters = ['open', 'created', 'all'];
 
-class _MissingProductsScreenState extends State<MissingProductsScreen> {
+class _MissingProductsScreenState extends State<MissingProductsScreen> with FollowsBranch {
   static const _pageSize = 50;
   static final _dtFmt = DateFormat('yyyy-MM-dd HH:mm');
   static final _dateFmt = DateFormat('yyyy-MM-dd');
@@ -53,6 +54,15 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
   String? _error;
   final _barcodeCtrl = TextEditingController();
   final _kioskCtrl = TextEditingController();
+
+  @override
+  void applyBranch(int? id) => _storeId = id;
+
+  @override
+  void reloadForBranch() {
+    setState(() => _page = 0);
+    _load();
+  }
 
   @override
   void initState() {
@@ -114,7 +124,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
       setState(() { _error = e.message; _loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = 'Could not load missing products: $e'; _loading = false; });
+      setState(() { _error = context.l.missingLoadFailed('$e'); _loading = false; });
     }
   }
 
@@ -136,7 +146,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
   void _createProduct(Map<String, dynamic> row) {
     final slug = _orgSlug;
     if (slug == null) {
-      showErrorDialog(context, 'No organization found for this account');
+      showErrorDialog(context, context.l.noOrganization);
       return;
     }
     Navigator.of(context).pushNamed(Routes.productEdit, arguments: {
@@ -153,7 +163,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
         ],
       ),
@@ -173,7 +183,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Request failed: $e');
+      if (mounted) showErrorDialog(context, context.l.requestFailed('$e'));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -183,25 +193,25 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
   }
 
   Future<void> _clean() async {
-    final ok = await _confirm('Clean created',
-        'Remove every record whose product has since been created${_storeId == null ? '' : ' for this branch'}?',
-        'Clean');
+    final ok = await _confirm(context.l.cleanCreated,
+        _storeId == null ? context.l.cleanConfirm : context.l.cleanConfirmBranch,
+        context.l.clean);
     if (!ok || !mounted) return;
     await _run((token) async {
       final res = await ApiClient().cleanMissingProducts(token, storeId: _storeId);
       if (!mounted) return;
       final n = (res['removed'] as num?)?.toInt() ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(n == 0 ? 'Nothing to clean.' : 'Removed ${fmtCount(n)} records.')));
+          SnackBar(content: Text(n == 0 ? context.l.nothingToClean : context.l.removedRecords(fmtCount(n)))));
     });
   }
 
   Future<void> _removeSelected() async {
-    final ok = await _confirm('Remove records',
+    final ok = await _confirm(context.l.removeRecords,
         _groupBy == 'barcode'
-            ? 'Remove ${fmtCount(_selected.length)} selected barcodes from every branch? They reappear if scanned again.'
-            : 'Remove ${fmtCount(_selected.length)} selected records? They reappear if the barcode is scanned again.',
-        'Remove');
+            ? context.l.removeBarcodesConfirm(fmtCount(_selected.length))
+            : context.l.removeRecordsConfirm(fmtCount(_selected.length)),
+        context.l.remove);
     if (!ok || !mounted) return;
     final byBarcode = _groupBy == 'barcode';
     final keys = _selected.toList();
@@ -211,7 +221,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
           barcodes: byBarcode ? keys : null,
           token: token);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Removed ${fmtCount(n)} records.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.removedRecords(fmtCount(n)))));
     });
   }
 
@@ -225,6 +235,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchBranches(context);
     if (_error != null) {
       showErrorDialogLater(context, _error!);
       _error = null;
@@ -245,34 +256,30 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Missing Products'),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: 'record', label: Text('By branch')),
-                          ButtonSegment(value: 'barcode', label: Text('By company')),
-                        ],
-                        selected: {_groupBy},
-                        onSelectionChanged: (v) {
-                          setState(() { _groupBy = v.first; _sort = 'last'; _asc = false; _page = 0; });
+                      PageTitle(context.l.navMissingProducts),
+                      PillTabs<String>(
+                        tabs: [('record', context.l.byBranch), ('barcode', context.l.byCompany)],
+                        selected: _groupBy,
+                        onSelected: (v) {
+                          setState(() { _groupBy = v; _sort = 'last'; _asc = false; _page = 0; });
                           _load();
                         },
                       ),
                       const Spacer(),
-                      IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
+                      PageRefresh(onPressed: _load),
                       if (canEdit) ...[
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : _clean,
                           icon: const Icon(Icons.cleaning_services_outlined),
-                          label: const Text('Clean created'),
+                          label: Text(context.l.cleanCreated),
                         ),
                         if (_selected.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           FilledButton.icon(
                             onPressed: _busy ? null : _removeSelected,
                             icon: const Icon(Icons.delete_outline),
-                            label: Text('Remove (${fmtCount(_selected.length)})'),
+                            label: Text(context.l.removeCount(fmtCount(_selected.length))),
                           ),
                         ],
                       ],
@@ -327,10 +334,10 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
     if (narrow) {
       // Phones: the four counters in a 2 x 2 grid.
       final tiles = [
-        ('Missing products', _summary['missingProducts'], Icons.search_off_outlined),
-        ('Scans missed', _summary['scansMissed'], Icons.qr_code_scanner),
-        ('Missed in last 7 days', _summary['missedLast7Days'], Icons.schedule),
-        ('Created since', _summary['created'], Icons.check_circle_outline),
+        (context.l.missingProductsLower, _summary['missingProducts'], Icons.search_off_outlined),
+        (context.l.scansMissed, _summary['scansMissed'], Icons.qr_code_scanner),
+        (context.l.missedLast7, _summary['missedLast7Days'], Icons.schedule),
+        (context.l.createdSince, _summary['created'], Icons.check_circle_outline),
       ];
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -350,13 +357,13 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
       padding: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 12),
       child: Row(
         children: [
-          card('Missing products', _summary['missingProducts'], Icons.search_off_outlined),
+          card(context.l.missingProductsLower, _summary['missingProducts'], Icons.search_off_outlined),
           const SizedBox(width: 12),
-          card('Scans missed', _summary['scansMissed'], Icons.qr_code_scanner),
+          card(context.l.scansMissed, _summary['scansMissed'], Icons.qr_code_scanner),
           const SizedBox(width: 12),
-          card('Missed in last 7 days', _summary['missedLast7Days'], Icons.schedule),
+          card(context.l.missedLast7, _summary['missedLast7Days'], Icons.schedule),
           const SizedBox(width: 12),
-          card('Created since', _summary['created'], Icons.check_circle_outline),
+          card(context.l.createdSince, _summary['created'], Icons.check_circle_outline),
         ],
       ),
     );
@@ -377,26 +384,23 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          WahaFilterDropdown<int?>(
-            value: _storeId,
-            hint: 'Select Branch',
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Select Branch')),
-              for (final s in _stores) DropdownMenuItem(value: s.id, child: Text(s.label())),
-            ],
-            onChanged: (v) { setState(() { _storeId = v; _page = 0; }); _load(); },
-          ),
           WahaFilterDropdown<String?>(
             value: _status,
-            hint: 'Select Status',
+            hint: context.l.selectStatus,
             items: [
-              for (final e in _statusFilters.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
+              for (final f in _statusFilters)
+                DropdownMenuItem(
+                    value: f,
+                    child: Text(switch (f) {
+                      'created' => context.l.createdSince,
+                      'all' => context.l.all,
+                      _ => context.l.statusMissing,
+                    })),
             ],
             onChanged: (v) { setState(() { _status = v ?? 'open'; _page = 0; }); _load(); },
           ),
-          field(_barcodeCtrl, 'Search barcode'),
-          field(_kioskCtrl, 'Search kiosk username'),
+          field(_barcodeCtrl, context.l.searchBarcode),
+          field(_kioskCtrl, context.l.searchKioskUser),
           WahaFilterDateRange(
             range: _range,
             onTap: _pickRange,
@@ -417,6 +421,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
           onSort: (_, __) => _sortBy(key),
         );
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -424,16 +429,16 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: _rows.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Nothing to show.')))
+          ? Center(child: Padding(padding: EdgeInsets.all(32), child: Text(context.l.nothingToShow)))
           : Column(
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, constraints) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: constraints.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                             showCheckboxColumn: canEdit,
                                                                                     columnSpacing: 20,
@@ -441,18 +446,18 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
                             headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
                             columns: [
                               if (company) ...[
-                                col('Barcode', 'barcode'),
-                                col('Branches', 'branches', numeric: true),
+                                col(context.l.barcode, 'barcode'),
+                                col(context.l.branches, 'branches', numeric: true),
                               ] else ...[
-                                col('Branch', 'store'),
-                                col('Barcode', 'barcode'),
+                                col(context.l.branch, 'store'),
+                                col(context.l.barcode, 'barcode'),
                               ],
-                              col('Kiosk', 'user'),
-                              col('Scans', 'count', numeric: true),
-                              col('First seen', 'first'),
-                              col('Last seen', 'last'),
-                              col('Status', 'status'),
-                              const DataColumn(label: Text('Actions', style: head)),
+                              col(context.l.kiosk, 'user'),
+                              col(context.l.scans, 'count', numeric: true),
+                              col(context.l.firstSeen, 'first'),
+                              col(context.l.lastSeen, 'last'),
+                              col(context.l.status, 'status'),
+                              DataColumn(label: Text(context.l.actions.toUpperCase(), style: head)),
                             ],
                             rows: [for (final r in _rows) _row(r, canEdit)],
                           ),
@@ -465,7 +470,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      Text('${fmtCount(_total)} ${_groupBy == 'barcode' ? 'barcodes' : 'records'}',
+                      Text(showingText(context, _page, _pageSize, _total),
                           style: TextStyle(fontSize: 12, color: scheme.outline)),
                       const Spacer(),
                       WahaPaginationBar(
@@ -504,7 +509,7 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
             child: Text(fmtCount(r['branches'])),
           )),
         ] else ...[
-          DataCell(Text(r['storeName']?.toString() ?? '—')),
+          DataCell(Text(branchName(context, r['storeName']?.toString()))),
           DataCell(SelectableText(r['barcode']?.toString() ?? '')),
         ],
         DataCell(Text(r['lastUsername']?.toString() ?? '—')),
@@ -512,14 +517,14 @@ class _MissingProductsScreenState extends State<MissingProductsScreen> {
         DataCell(Text(_time(r['firstMissedAt']))),
         DataCell(Text(_time(r['lastMissedAt']))),
         DataCell(product == null
-            ? const Text('Missing')
-            : Text('Created: ${parseLocalizedName(product['name'])}',
+            ? Text(context.l.missing)
+            : Text(context.l.createdName(parseLocalizedName(product['name'])),
                 style: const TextStyle(color: Color(0xFF2E7D32)))),
         DataCell(product == null && canEdit
             ? TextButton.icon(
                 onPressed: () => _createProduct(r),
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Create product'),
+                label: Text(context.l.createProduct),
               )
             : const SizedBox.shrink()),
       ],

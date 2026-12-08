@@ -4,6 +4,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/theme_icon.dart';
+import '../widgets/adaptive_shell.dart';
+import '../state/theme_state.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -23,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
   Timer? _lockTimer;
   int _lockSeconds = 0;
-  String _lockMessage = 'Account temporarily locked.';
+  String? _lockMessage;
 
   bool get _locked => _lockSeconds > 0;
 
@@ -54,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (_locked) return;
     if (_username.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Username and password are required.');
+      setState(() => _error = context.l.loginRequired);
       return;
     }
     setState(() { _loading = true; _error = null; });
@@ -99,7 +103,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surfaceContainerLowest,
-      body: Center(
+      body: Stack(children: [
+        PositionedDirectional(
+          top: 12,
+          end: 12,
+          child: Row(children: [
+            const LanguageButton(),
+            IconButton(
+              tooltip: Theme.of(context).brightness == Brightness.dark
+                  ? context.l.lightMode
+                  : context.l.darkMode,
+              icon: const ThemeIcon(),
+              onPressed: () => context.read<ThemeState>().toggle(Theme.of(context).brightness),
+            ),
+          ]),
+        ),
+        Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: Card(
@@ -137,9 +156,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     enabled: !_locked,
                     autofocus: true,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.person_outline),
+                    decoration: InputDecoration(
+                      labelText: context.l.username,
+                      prefixIcon: const Icon(Icons.person_outline),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -150,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _login(),
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: context.l.password,
                       prefixIcon: const Icon(Icons.key_outlined),
                       suffixIcon: IconButton(
                         icon: Icon(_obscure
@@ -170,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       child: Text(
                         _locked
-                            ? '$_lockMessage Try again in $_countdown'
+                            ? context.l.lockedRetry(_lockMessage ?? context.l.accountLocked, _countdown)
                             : _error!,
                         style: TextStyle(
                             color: scheme.onErrorContainer, fontWeight: FontWeight.w600),
@@ -187,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Sign In', style: TextStyle(fontSize: 16)),
+                        : Text(context.l.signIn, style: const TextStyle(fontSize: 16)),
                   ),
                 ],
               ),
@@ -195,6 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+      ]),
     );
   }
 }

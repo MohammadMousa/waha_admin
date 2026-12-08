@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -87,21 +88,21 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
   Future<void> _saveCleanupDays(Map<String, dynamic> t) async {
     final text = _cleanupCtrls[t['key'].toString()]!.text.trim();
     if (int.tryParse(text) == null) {
-      showErrorDialog(context, 'Days must be a whole number (0 turns the task off).');
+      showErrorDialog(context, context.l.daysWhole);
       return;
     }
     await _run((tok) async {
       await ApiClient().putSystemProperties(tok, {t['setting'].toString(): text});
       await _reloadCleanup(tok);
-      if (mounted) _toast('${t['label']} saved.');
+      if (mounted) _toast(context.l.taskSaved('${t['label']}'));
     });
   }
 
   Future<void> _runCleanup({Map<String, dynamic>? task}) async {
-    final what = task == null ? 'every task that is on' : '"${task['label']}"';
-    if (!await _confirm('Run cleanup now?',
-        'Removes old rows for $what. This cannot be undone and is recorded in the system audit.',
-        'Run now')) {
+    final what = task == null ? context.l.cleanupEvery : '"${task['label']}"';
+    if (!await _confirm(context.l.runCleanupQ,
+        context.l.cleanupBody(what),
+        context.l.runNow)) {
       return;
     }
     await _run((tok) async {
@@ -112,8 +113,8 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
           .whereType<Map>()
           .where((i) => (i['error'] ?? '').toString().isNotEmpty)
           .length;
-      _toast('Removed ${fmtCount(r['removed'] ?? 0)} row(s)'
-          '${failed > 0 ? ', $failed task(s) failed' : ''}.');
+      _toast('${context.l.removedRows(fmtCount(r['removed'] ?? 0))}'
+          '${failed > 0 ? context.l.tasksFailed('$failed') : ''}.');
     });
   }
 
@@ -140,7 +141,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       setState(() { _error = e.message; _loading = false; });
     } catch (e) {
-      if (mounted) setState(() { _error = 'Could not load: $e'; _loading = false; });
+      if (mounted) setState(() { _error = context.l.couldNotLoad('$e'); _loading = false; });
     }
   }
 
@@ -154,7 +155,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
         ],
       ),
@@ -174,7 +175,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Request failed: $e');
+      if (mounted) showErrorDialog(context, context.l.requestFailed('$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -183,15 +184,15 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
   Future<void> _saveSetting(Map<String, dynamic> s, String value) async {
     final key = s['key'].toString();
     if (key == 'publicBaseUrl' &&
-        !await _confirm('Change public base URL?',
-            'Invoice links and QR codes will use "$value" from now on.', 'Save')) {
+        !await _confirm(context.l.changeBaseUrlQ,
+            context.l.baseUrlBody('$value'), context.l.save)) {
       return;
     }
     await _run((t) async {
       final data = await ApiClient().putSystemProperties(t, {key: value});
       if (!mounted) return;
       setState(() => _applySettings(data));
-      _toast('$key saved.');
+      _toast(context.l.taskSaved('$key'));
     });
   }
 
@@ -201,34 +202,33 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         if (!mounted) return;
         setState(() => _caches = (caches['items'] as List? ?? []).cast<Map<String, dynamic>>());
         final n = r['cleared'] ?? r['saved'];
-        _toast(done ?? (n is num ? 'Done ($n).' : 'Done.'));
+        _toast(done ?? (n is num ? context.l.doneCount('$n') : context.l.doneDot));
       });
 
   Future<void> _flushAll() async {
-    if (await _confirm('Flush cache?',
-        'Clears every cache that can be cleared. Data is read again from the database on next use.',
-        'Flush cache')) {
-      await _cacheAction('clear-all', done: 'Caches flushed.');
+    if (await _confirm(context.l.flushCacheQ,
+        context.l.flushCacheBody,
+        context.l.flushCache)) {
+      await _cacheAction('clear-all', done: context.l.cachesFlushed);
     }
   }
 
   Future<void> _saveAll() async {
-    if (await _confirm('Save cache?',
-        'Writes pending last-seen data to the database now instead of at the next scheduled flush.',
-        'Save cache')) {
-      await _cacheAction('save-all', done: 'Pending data saved.');
+    if (await _confirm(context.l.saveCacheQ,
+        context.l.saveCacheBody,
+        context.l.saveCache)) {
+      await _cacheAction('save-all', done: context.l.pendingSaved);
     }
   }
 
   Future<void> _clearLockouts() async {
-    if (!await _confirm('Clear login lockouts?',
-        'Lifts every lockout: users, employees, devices, unknown names and addresses. '
-        'This is recorded in the system audit.', 'Clear lockouts')) {
+    if (!await _confirm(context.l.clearLockoutsQ,
+        context.l.clearLockoutsBody, context.l.clearLockouts)) {
       return;
     }
     await _run((t) async {
       final n = await ApiClient().clearLockouts(t);
-      if (mounted) _toast('Cleared $n lockout(s).');
+      if (mounted) _toast(context.l.clearedLockouts('$n'));
     });
   }
 
@@ -253,9 +253,9 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('System Configuration'),
+                      PageTitle(context.l.navSystemConfiguration),
                       const Spacer(),
-                      IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
+                      PageRefresh(onPressed: _load),
                     ],
                   ),
                 ),
@@ -269,10 +269,9 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _card('System settings', scheme, [
+                                _card(context.l.systemSettings, scheme, [
                                   Text(
-                                    'Global values for the whole system. Changes take effect at once. '
-                                    'All of them are visible in the public config, so never store secrets here.',
+                                    context.l.systemSettingsHelp,
                                     style: TextStyle(fontSize: 12, color: scheme.outline),
                                   ),
                                   const SizedBox(height: 8),
@@ -282,7 +281,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                                   if (_others.isNotEmpty)
                                     ExpansionTile(
                                       tilePadding: EdgeInsets.zero,
-                                      title: const Text('Other global settings (read-only)',
+                                      title: Text(context.l.otherSettings,
                                           style: TextStyle(fontSize: 14)),
                                       children: [
                                         for (final o in _others)
@@ -295,17 +294,17 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                                     ),
                                 ]),
                                 const SizedBox(height: 16),
-                                _card('Caches and memory', scheme, [
+                                _card(context.l.cachesMemory, scheme, [
                                   Wrap(spacing: 8, runSpacing: 8, children: [
                                     FilledButton.icon(
                                       onPressed: _busy ? null : _flushAll,
                                       icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-                                      label: const Text('Flush cache'),
+                                      label: Text(context.l.flushCache),
                                     ),
                                     OutlinedButton.icon(
                                       onPressed: _busy ? null : _saveAll,
                                       icon: const Icon(Icons.save_outlined, size: 18),
-                                      label: const Text('Save cache'),
+                                      label: Text(context.l.saveCache),
                                     ),
                                   ]),
                                   const SizedBox(height: 8),
@@ -316,15 +315,15 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                                   _cleanupCard(scheme),
                                 ],
                                 const SizedBox(height: 16),
-                                _card('Login lockouts', scheme, [
-                                  Text('Lifts every lockout. Not part of "Flush cache".',
+                                _card(context.l.loginLockouts, scheme, [
+                                  Text(context.l.lockoutsHelp,
                                       style: TextStyle(fontSize: 12, color: scheme.outline)),
                                   const SizedBox(height: 8),
                                   OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
                                     onPressed: _busy ? null : _clearLockouts,
                                     icon: const Icon(Icons.lock_open_outlined, size: 18),
-                                    label: const Text('Clear login lockouts'),
+                                    label: Text(context.l.clearLoginLockouts),
                                   ),
                                 ]),
                               ],
@@ -375,9 +374,9 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         ? DropdownButtonFormField<String>(
             initialValue: ctrl.text.toLowerCase() == 'false' ? 'false' : 'true',
             decoration: const InputDecoration(isDense: true),
-            items: const [
-              DropdownMenuItem(value: 'true', child: Text('true — Enabled')),
-              DropdownMenuItem(value: 'false', child: Text('false — Disabled')),
+            items: [
+              DropdownMenuItem(value: 'true', child: Text(context.l.trueEnabled)),
+              DropdownMenuItem(value: 'false', child: Text(context.l.falseDisabled)),
             ],
             onChanged: (v) => setState(() => ctrl.text = v ?? 'true'),
           )
@@ -396,7 +395,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         Text(
           [
             if ((s['constraints'] ?? '').toString().isNotEmpty) s['constraints'].toString(),
-            'Default: ${def.isEmpty ? '(none)' : _hint(s, def)}',
+            context.l.defaultIs(def.isEmpty ? context.l.noneParen : _hint(s, def)),
           ].join('  ·  '),
           style: TextStyle(fontSize: 11, color: scheme.outline),
         ),
@@ -404,12 +403,12 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
     );
     final saveBtn = FilledButton(
       onPressed: _busy || !changed ? null : () => _saveSetting(s, ctrl.text.trim()),
-      child: const Text('Save'),
+      child: Text(context.l.save),
     );
     final resetBtn = TextButton(
       // Reset = send the default.
       onPressed: _busy || ctrl.text.trim() == def ? null : () => _saveSetting(s, def),
-      child: const Text('Reset'),
+      child: Text(context.l.reset),
     );
     if (MediaQuery.sizeOf(context).width < kNarrowWidth) {
       // Phones: description on top, then the field with its buttons below.
@@ -444,18 +443,16 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
     );
   }
 
-  Widget _cleanupCard(ColorScheme scheme) => _card('Data cleanup', scheme, [
+  Widget _cleanupCard(ColorScheme scheme) => _card(context.l.dataCleanup, scheme, [
         Text(
-          'Old log and history rows are removed by themselves every night at 03:30. '
-          'Failed or pending sync rows are never touched, and orders and payments are never removed. '
-          'Days: 0 turns a task off; otherwise it must be at least the minimum shown.',
+          context.l.cleanupHelp,
           style: TextStyle(fontSize: 12, color: scheme.outline),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: _busy ? null : () => _runCleanup(),
           icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-          label: const Text('Run all'),
+          label: Text(context.l.runAll),
         ),
         const SizedBox(height: 4),
         for (final t in _cleanup) _cleanupRow(t, scheme),
@@ -478,9 +475,8 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         Text(t['description']?.toString() ?? '',
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
         Text(
-          '${fmtCount(t['rows'] ?? 0)} rows  ·  ${fmtCount(t['eligible'] ?? 0)} ready to remove  ·  '
-          'last run: $lastAt${t['lastRunAt'] != null ? ' (${fmtCount(t['lastRemoved'] ?? 0)} removed'
-              '${src.isEmpty ? '' : ', ${src.toLowerCase()}'})' : ''}',
+          '${context.l.cleanupStats(fmtCount(t['rows'] ?? 0), fmtCount(t['eligible'] ?? 0), '$lastAt')}'
+          '${t['lastRunAt'] != null ? context.l.removedSuffix(fmtCount(t['lastRemoved'] ?? 0), src.isEmpty ? '' : ', ${src.toLowerCase()}') : ''}',
           style: TextStyle(fontSize: 11, color: scheme.outline),
         ),
         if (err.isNotEmpty)
@@ -494,19 +490,19 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
         keyboardType: TextInputType.number,
         decoration: InputDecoration(
           isDense: true,
-          labelText: 'Days (min ${t['minDays']})',
-          helperText: enabled ? null : 'Off',
+          labelText: context.l.daysMin('${t['minDays']}'),
+          helperText: enabled ? null : context.l.off,
         ),
         onChanged: (_) => setState(() {}),
       ),
     );
     final saveBtn = FilledButton(
       onPressed: _busy || !changed ? null : () => _saveCleanupDays(t),
-      child: const Text('Save'),
+      child: Text(context.l.save),
     );
     final runBtn = OutlinedButton(
       onPressed: _busy || !enabled || changed ? null : () => _runCleanup(task: t),
-      child: const Text('Run now'),
+      child: Text(context.l.runNow),
     );
     if (MediaQuery.sizeOf(context).width < kNarrowWidth) {
       return Padding(
@@ -544,7 +540,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
     final name = c['name'].toString();
     final loaded = c['loadedAt'] != null
         ? _dtFmt.format(DateTime.parse(c['loadedAt'].toString()).toLocal())
-        : 'not loaded';
+        : context.l.notLoaded;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -556,7 +552,7 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
                 Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(c['description']?.toString() ?? '',
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                Text('${fmtCount(c['entries'])} entries  ·  loaded: $loaded',
+                Text(context.l.cacheStats(fmtCount(c['entries']), loaded),
                     style: TextStyle(fontSize: 11, color: scheme.outline)),
               ],
             ),
@@ -564,14 +560,14 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
           TextButton(
             onPressed: _busy || c['canClear'] != true
                 ? null
-                : () => _cacheAction('clear', name: name, done: '$name cleared.'),
-            child: const Text('Clear'),
+                : () => _cacheAction('clear', name: name, done: context.l.cacheCleared(name)),
+            child: Text(context.l.clear),
           ),
           TextButton(
             onPressed: _busy || c['canSave'] != true
                 ? null
-                : () => _cacheAction('save', name: name, done: '$name saved.'),
-            child: const Text('Save'),
+                : () => _cacheAction('save', name: name, done: context.l.taskSaved(name)),
+            child: Text(context.l.save),
           ),
         ],
       ),

@@ -5,7 +5,10 @@ import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/store.dart';
+import '../widgets/pill_tabs.dart';
+import '../widgets/h_scroll.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -24,7 +27,7 @@ class InventoryStockScreen extends StatefulWidget {
   State<InventoryStockScreen> createState() => _InventoryStockScreenState();
 }
 
-class _InventoryStockScreenState extends State<InventoryStockScreen> {
+class _InventoryStockScreenState extends State<InventoryStockScreen> with FollowsBranch {
   // Filters
   String _scope = 'BRANCHES'; // or 'COMPANY'
   int? _branchId;
@@ -36,13 +39,7 @@ class _InventoryStockScreenState extends State<InventoryStockScreen> {
   bool _sortAsc = true;
 
   // Lookups
-  List<Map<String, dynamic>> _branches = [];
   List<Map<String, dynamic>> _categories = [];
-  // `getReportStores` (used for `_branches`, above) returns only `{id, name}`
-  // — no display name — so branch labels are resolved through this map,
-  // built from `getAdminStores` (the same endpoint the Stores admin screen
-  // uses), keyed by store id.
-  Map<int, Store> _storesById = {};
 
   // Data
   List<Map<String, dynamic>> _items = [];
@@ -55,6 +52,15 @@ class _InventoryStockScreenState extends State<InventoryStockScreen> {
   String? _error;
 
   @override
+  void applyBranch(int? id) => _branchId = id;
+
+  @override
+  void reloadForBranch() {
+    setState(() => _page = 0);
+    _load();
+  }
+
+  @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
@@ -65,15 +71,11 @@ class _InventoryStockScreenState extends State<InventoryStockScreen> {
     if (token == null) { _redirectLogin(); return; }
     try {
       final results = await Future.wait([
-        ApiClient().getReportStores(token),
         ApiClient().getReportCategories(token),
-        ApiClient().getStoresForPicker(token),
       ]);
       if (!mounted) return;
       setState(() {
-        _branches = (results[0] as List).cast<Map<String, dynamic>>();
-        _categories = (results[1] as List).cast<Map<String, dynamic>>();
-        _storesById = {for (final s in (results[2] as List<Store>)) s.id: s};
+        _categories = (results[0] as List).cast<Map<String, dynamic>>();
       });
       await _load();
     } on ApiException catch (e) {
@@ -115,12 +117,6 @@ class _InventoryStockScreenState extends State<InventoryStockScreen> {
   void _redirectLogin() {
     context.read<AuthState>().logout();
     Navigator.of(context).pushReplacementNamed(Routes.login);
-  }
-
-  String _branchLabel(Map<String, dynamic> s) {
-    final id = (s['id'] as num?)?.toInt();
-    final displayName = _storesById[id]?.displayName;
-    return displayName?['en'] ?? displayName?['ar'] ?? s['name']?.toString() ?? '';
   }
 
   String _categoryLabel(Map<String, dynamic> c) => c['name_en']?.toString() ?? '—';
@@ -276,7 +272,7 @@ _buildFilters(scheme),
           children: [
             Text(_error!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _load, child: const Text('Retry')),
+            FilledButton(onPressed: _load, child: Text(context.l.retry)),
           ],
         ),
       );
@@ -285,7 +281,7 @@ _buildFilters(scheme),
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle('Inventory Stock'),
+            PageTitle(context.l.navStock),
             const Spacer(),
             if (_loading)
               const Padding(
@@ -298,13 +294,12 @@ _buildFilters(scheme),
                   ? const SizedBox(width: 14, height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Export CSV'),
+              label: Text(context.l.exportCsv),
               onPressed: _exporting ? null : _exportCsv,
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
             ),
-            const SizedBox(width: 8),
             ],
-            IconButton(icon: const Icon(Icons.refresh_outlined), tooltip: 'Refresh', onPressed: _load),
+            PageRefresh(onPressed: _load),
           ],
         ),
       );
@@ -319,45 +314,17 @@ _buildFilters(scheme),
         children: [
           SizedBox(
             height: kWahaFilterControlHeight,
-            child: SegmentedButton<String>(
-              style: SegmentedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, kWahaFilterControlHeight),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              segments: const [
-                ButtonSegment(value: 'BRANCHES', label: Text('Branches'), icon: Icon(Icons.store_outlined, size: 16)),
-                ButtonSegment(value: 'COMPANY', label: Text('Company'), icon: Icon(Icons.apartment_outlined, size: 16)),
-              ],
-              selected: {_scope},
-              onSelectionChanged: (s) => _setScope(s.first),
-              showSelectedIcon: false,
-            ),
-          ),
-          IgnorePointer(
-            ignoring: _scope == 'COMPANY',
-            child: Opacity(
-              opacity: _scope == 'COMPANY' ? 0.5 : 1,
-              child: WahaFilterDropdown<int?>(
-                value: _scope == 'BRANCHES' ? _branchId : null,
-                hint: 'Select Branch',
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Select Branch')),
-                  ..._branches.map((s) => DropdownMenuItem(
-                        value: (s['id'] as num).toInt(),
-                        child: Text(_branchLabel(s)),
-                      )),
-                ],
-                onChanged: (v) { setState(() { _branchId = v; _page = 0; }); _load(); },
-              ),
-            ),
+            child: Center(widthFactor: 1, child: PillTabs<String>(
+              tabs: [('BRANCHES', context.l.branches), ('COMPANY', context.l.company)],
+              selected: _scope,
+              onSelected: _setScope,
+            )),
           ),
           WahaFilterDropdown<int?>(
             value: _categoryId,
-            hint: 'Select Category',
+            hint: context.l.selectCategory,
             items: [
-              const DropdownMenuItem(value: null, child: Text('Select Category')),
+              DropdownMenuItem(value: null, child: Text(context.l.selectCategory)),
               ..._categories.map((c) => DropdownMenuItem(
                     value: (c['id'] as num).toInt(),
                     child: Text(_categoryLabel(c)),
@@ -366,7 +333,7 @@ _buildFilters(scheme),
             onChanged: (v) { setState(() { _categoryId = v; _page = 0; }); _load(); },
           ),
           ProductSearchField(
-            hintText: 'Search product…',
+            hintText: context.l.searchProduct,
             onSearch: (query) async {
               final token = context.read<AuthState>().token;
               if (token == null) return [];
@@ -393,11 +360,12 @@ _buildFilters(scheme),
       // earlier) breaks DataTable's intrinsic-width measurement and made the
       // header vanish entirely.
       columnWidth: center ? const FixedColumnWidth(110) : null,
-      headingRowAlignment: center ? MainAxisAlignment.center : null,
+      headingRowAlignment: center ? MainAxisAlignment.end : null,
+      numeric: center,
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(label.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(width: 3),
           Icon(
             isActive ? (_sortAsc ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more,
@@ -410,14 +378,35 @@ _buildFilters(scheme),
     );
   }
 
+  /// A quantity; below zero it stands out with a warning sign.
+  Widget _quantity(ColorScheme scheme, dynamic value) {
+    final text = Text(fmtCount(value));
+    if ((num.tryParse('$value') ?? 0) >= 0) return text;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.warning_amber_rounded, size: 14, color: scheme.onErrorContainer),
+        const SizedBox(width: 4),
+        Text(fmtCount(value),
+            textDirection: TextDirection.ltr,
+            style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
   Widget _buildTableArea(ColorScheme scheme) {
     final from = _page * _pageSize + 1;
     final to = ((_page + 1) * _pageSize).clamp(0, _totalCount);
     final cols = _scope == 'BRANCHES'
-        ? const ['Branch', 'Product', 'Quantity']
-        : const ['Product', 'Total Quantity'];
+        ? [context.l.branch, context.l.product, context.l.quantity]
+        : [context.l.product, context.l.totalQuantity];
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 16, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -430,11 +419,11 @@ _buildFilters(scheme),
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: LayoutBuilder(
-              builder: (_, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              builder: (_, constraints) => HScroll(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
                   child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
                       columnSpacing: 18,
                       horizontalMargin: 20,
@@ -445,14 +434,14 @@ _buildFilters(scheme),
                       rows: _items.map((row) {
                         if (_scope == 'BRANCHES') {
                           return DataRow(cells: [
-                            DataCell(SizedBox(width: 140, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis))),
+                            DataCell(Tooltip(message: _rowBranchName(row), child: SizedBox(width: 210, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis)))),
                             DataCell(SizedBox(width: 180, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
-                            DataCell(Center(child: Text(fmtCount(row['quantity'])))),
+                            DataCell(_quantity(scheme, row['quantity'])),
                           ]);
                         }
                         return DataRow(cells: [
                           DataCell(SizedBox(width: 220, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
-                          DataCell(Center(child: Text(fmtCount(row['total_quantity'])))),
+                          DataCell(_quantity(scheme, row['total_quantity'])),
                         ]);
                       }).toList(),
                     ),
@@ -467,7 +456,7 @@ _buildFilters(scheme),
             child: adaptiveRow(context,
               children: [
                 Text(
-                  _totalCount == 0 ? 'No entries' : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_totalCount)} entries',
+                  _totalCount == 0 ? context.l.noEntries : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),

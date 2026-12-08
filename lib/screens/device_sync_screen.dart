@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -30,26 +32,17 @@ class _TableText {
   const _TableText(this.name, this.description, [this.risk]);
 }
 
-const _tableTexts = <String, _TableText>{
-  'products': _TableText('Products', 'Items sold on devices, with their prices.',
-      'New items and price changes reach devices late.'),
-  'barcodes': _TableText('Barcodes', 'The barcodes devices use to find products.',
-      'New barcodes reach devices late, so new items may not scan.'),
-  'categories': _TableText('Categories', 'The groups products are listed under.'),
-  'payment-methods': _TableText('Payment methods', 'The ways a customer can pay.',
-      'A payment method you switch off on the server stays offered on devices.'),
-  'store-payment-methods': _TableText(
-      'Store payment methods',
-      'Which payment methods each store offers.',
-      'A payment method you switch off for a store stays offered on devices.'),
-  'product-images': _TableText('Product images', 'Pictures of the products.'),
-  'removals': _TableText(
-      'Removals',
-      'The list of deleted records, so devices delete them too.',
-      'Deleted products and barcodes stay on devices.'),
-};
-
-_TableText _textFor(String table) => _tableTexts[table] ?? _TableText(table, '');
+_TableText _textFor(AppLocalizations l, String table) => switch (table) {
+      'products' => _TableText(l.tProducts, l.tProductsDesc, l.tProductsRisk),
+      'barcodes' => _TableText(l.tBarcodes, l.tBarcodesDesc, l.tBarcodesRisk),
+      'categories' => _TableText(l.tCategories, l.tCategoriesDesc),
+      'payment-methods' => _TableText(l.tPayments, l.tPaymentsDesc, l.tPaymentsRisk),
+      'store-payment-methods' =>
+        _TableText(l.tStorePayments, l.tStorePaymentsDesc, l.tStorePaymentsRisk),
+      'product-images' => _TableText(l.tImages, l.tImagesDesc),
+      'removals' => _TableText(l.tRemovals, l.tRemovalsDesc, l.tRemovalsRisk),
+      _ => _TableText(table, ''),
+    };
 
 /// Whether Reset would change anything: off, an expiration period, or an own note.
 bool _canReset(Map<String, dynamic> item) =>
@@ -72,8 +65,23 @@ int _maxPeriodDays(String table) => table == 'removals' ? 7 : 30;
   return n == null ? null : (n, m.group(2)!);
 }
 
-String _periodWords(int n, String unit) =>
-    '${fmtCount(n)} ${_unitNames[unit]}${n == 1 ? '' : 's'}';
+String _periodWords(int n, String unit) => uiLanguage == 'ar'
+    ? _arabicPeriod(n, unit)
+    : '${fmtCount(n)} ${_unitNames[unit]}${n == 1 ? '' : 's'}';
+
+/// Arabic counts one, two, a few (3–10) and many differently.
+String _arabicPeriod(int n, String unit) {
+  final (one, two, few, many) = switch (unit) {
+    'S' => ('ثانية واحدة', 'ثانيتان', 'ثوانٍ', 'ثانية'),
+    'M' => ('دقيقة واحدة', 'دقيقتان', 'دقائق', 'دقيقة'),
+    'H' => ('ساعة واحدة', 'ساعتان', 'ساعات', 'ساعة'),
+    _ => ('يوم واحد', 'يومان', 'أيام', 'يوماً'),
+  };
+  if (n == 1) return one;
+  if (n == 2) return two;
+  final tail = n % 100;
+  return '${fmtCount(n)} ${tail >= 3 && tail <= 10 ? few : many}';
+}
 
 class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
   List<Map<String, dynamic>> _items = [];
@@ -162,7 +170,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       await showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) await showErrorDialog(context, 'Save failed: $e');
+      if (mounted) await showErrorDialog(context, context.l.saveFailed('$e'));
     } finally {
       if (mounted) setState(() => _saving.remove(table));
     }
@@ -181,7 +189,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
           child: Text(message),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
@@ -195,14 +203,14 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
 
   Future<void> _reset(List<Map<String, dynamic>> items) async {
     final tables = [for (final item in items) item['table'] as String];
-    final names = tables.map((t) => _textFor(t).name).toList();
+    final names = tables.map((t) => _textFor(context.l, t).name).toList();
     final losesNote = items.any((i) => i['customDescription'] == true);
     final ok = await _confirm(
-      title: tables.length == 1 ? 'Reset ${names.first}?' : 'Reset all?',
+      title: tables.length == 1 ? context.l.resetNamed(names.first) : context.l.resetAllQ,
       message: '${tables.length == 1 ? '' : '${names.join(', ')}\n\n'}'
-          'Switched on and checked at every sync again.'
-          '${losesNote ? ' Your description is removed too.' : ''}',
-      action: 'Reset',
+          '${context.l.resetBody}'
+          '${losesNote ? context.l.resetLosesNote : ''}',
+      action: context.l.reset,
     );
     if (!ok) return;
     final token = _token;
@@ -218,16 +226,16 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.statusCode == 401) { _redirectLogin(); return; }
-      failure = e.statusCode == 405 ? 'This server does not support Reset yet.' : e.message;
+      failure = e.statusCode == 405 ? context.l.resetUnsupported : e.message;
     } catch (e) {
-      failure = 'Reset failed: $e';
+      failure = context.l.resetFailed('$e');
     }
     // Read again: the server supplies the default descriptions.
     try {
       final fresh = await ApiClient().getSyncTables(token);
       if (mounted) setState(() => _items = fresh);
     } catch (e) {
-      failure ??= 'Could not reload the settings: $e';
+      failure ??= context.l.reloadFailed('$e');
     }
     if (!mounted) return;
     setState(() => _saving.removeAll(tables));
@@ -236,19 +244,19 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
           context,
           tables.length == 1
               ? failure
-              : '${fmtCount(done)} of ${fmtCount(tables.length)} tables were reset. $failure');
+              : context.l.tablesReset(fmtCount(done), fmtCount(tables.length), '$failure'));
     }
   }
 
   Future<void> _toggle(Map<String, dynamic> item, bool active) async {
     final table = item['table'] as String;
-    final text = _textFor(table);
+    final text = _textFor(context.l, table);
     if (!active && item['sensitive'] == true) {
       final ok = await _confirm(
-        title: 'Switch off ${text.name}?',
-        message: '${text.risk ?? 'Changes stop reaching devices.'}\n\n'
-            'This lasts as long as the table is off.',
-        action: 'Switch off',
+        title: context.l.switchOffQ(text.name),
+        message: '${text.risk ?? context.l.changesStop}\n\n'
+            '${context.l.losesWhileOff}',
+        action: context.l.switchOff,
       );
       if (!ok) return;
     }
@@ -257,7 +265,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
 
   Future<void> _edit(Map<String, dynamic> item) async {
     final table = item['table'] as String;
-    final text = _textFor(table);
+    final text = _textFor(context.l, table);
     final changes = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _SyncTableDialog(item: item),
@@ -265,10 +273,10 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
     if (changes == null || changes.isEmpty || !mounted) return;
     if (item['sensitive'] == true && changes['expirationPeriod'] != null) {
       final ok = await _confirm(
-        title: 'Check ${text.name} less often?',
-        message: '${text.risk ?? 'Changes reach devices late.'}\n\n'
-            'A change can wait until the expiration period has passed.',
-        action: 'Save',
+        title: context.l.checkLessQ(text.name),
+        message: '${text.risk ?? context.l.changesLate}\n\n'
+            '${context.l.changeCanWait}',
+        action: context.l.save,
       );
       if (!ok) return;
     }
@@ -277,7 +285,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
 
   Widget _tableCard(Map<String, dynamic> item, ColorScheme scheme) {
     final table = item['table'] as String;
-    final text = _textFor(table);
+    final text = _textFor(context.l, table);
     final active = item['active'] != false;
     final note = '${item['description'] ?? ''}'.trim();
     final raw = item['expirationPeriod'] as String?;
@@ -288,12 +296,12 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
         period.$1 * _unitSeconds[period.$2]! <= interval * 60;
     final String schedule;
     if (!active) {
-      schedule = 'Off: devices get no new changes';
+      schedule = context.l.offNoChanges;
     } else if (raw == null || raw.isEmpty) {
-      schedule = 'Checked at every sync';
+      schedule = context.l.checkedEverySync;
     } else {
-      schedule = 'Expiration period: '
-          '${period == null ? raw : _periodWords(period.$1, period.$2)}';
+      schedule = context.l.expirationPeriodIs(
+          period == null ? raw : _periodWords(period.$1, period.$2));
     }
     final small = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
 
@@ -320,8 +328,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                   if (active && noEffect) ...[
                     const SizedBox(height: 3),
                     Text(
-                        'No effect: it is not longer than the sync interval '
-                        '(${_periodWords(interval, 'M')}).',
+                        context.l.noEffectInterval(_periodWords(interval, 'M')),
                         style: small),
                   ],
                 ],
@@ -338,13 +345,13 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
               if (_canReset(item))
                 IconButton(
                   icon: const Icon(Icons.restart_alt, size: 20),
-                  tooltip: 'Reset',
+                  tooltip: context.l.reset,
                   onPressed: () => _reset([item]),
                 ),
               Switch(value: active, onChanged: (v) => _toggle(item, v)),
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 20),
-                tooltip: 'Edit',
+                tooltip: context.l.edit,
                 onPressed: () => _edit(item),
               ),
             ],
@@ -375,11 +382,11 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                 : ListView(
                     padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 100),
                     children: [
-                      PageTitle('Device Sync'),
+                      PageTitle(context.l.navDeviceSync),
                       Text(
-                        'Devices pick up a change here at their next sync'
-                        '${interval == null ? '' : ' (every ${_periodWords(interval, 'M')})'}. '
-                        'An expiration period only matters when it is longer than the sync interval.',
+                        interval == null
+                            ? context.l.syncIntro
+                            : context.l.syncIntroEvery(_periodWords(interval, 'M')),
                         style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 16),
@@ -388,7 +395,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                           alignment: Alignment.centerRight,
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.restart_alt, size: 18),
-                            label: const Text('Reset all'),
+                            label: Text(context.l.resetAll),
                             onPressed: _saving.isEmpty ? () => _reset(resettable) : null,
                           ),
                         ),
@@ -399,7 +406,7 @@ class _DeviceSyncScreenState extends State<DeviceSyncScreen> {
                           alignment: Alignment.centerLeft,
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Try again'),
+                            label: Text(context.l.tryAgain),
                             onPressed: _load,
                           ),
                         )
@@ -449,8 +456,8 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
       if (seconds == null || seconds < _minPeriodSeconds || seconds > maxDays * 86400) {
         showErrorDialog(
             context,
-            'The expiration period must be between $_minPeriodSeconds seconds and $maxDays days.'
-            '${_table == 'removals' ? '\n\nRemovals have a shorter limit, so that devices do not miss deletions.' : ''}');
+            '${context.l.periodRange('$_minPeriodSeconds', '$maxDays')}'
+            '${_table == 'removals' ? '\n\n${context.l.removalsShorter}' : ''}');
         return;
       }
       period = '$n$_unit';
@@ -467,9 +474,9 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = _textFor(_table);
+    final text = _textFor(context.l, _table);
     return AlertDialog(
-      title: Text('Edit ${text.name}'),
+      title: Text(context.l.editNamed(text.name)),
       content: SizedBox(
         width: 400,
         child: SingleChildScrollView(
@@ -489,8 +496,8 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(7),
                       ],
-                      decoration: const InputDecoration(
-                          labelText: 'Expiration period', isDense: true),
+                      decoration: InputDecoration(
+                          labelText: context.l.expirationPeriod, isDense: true),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -499,11 +506,11 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
                     child: DropdownButtonFormField<String>(
                       value: _unit,
                       decoration: const InputDecoration(isDense: true),
-                      items: const [
-                        DropdownMenuItem(value: 'S', child: Text('Seconds')),
-                        DropdownMenuItem(value: 'M', child: Text('Minutes')),
-                        DropdownMenuItem(value: 'H', child: Text('Hours')),
-                        DropdownMenuItem(value: 'D', child: Text('Days')),
+                      items: [
+                        DropdownMenuItem(value: 'S', child: Text(context.l.unitSeconds)),
+                        DropdownMenuItem(value: 'M', child: Text(context.l.unitMinutes)),
+                        DropdownMenuItem(value: 'H', child: Text(context.l.unitHours)),
+                        DropdownMenuItem(value: 'D', child: Text(context.l.unitDays)),
                       ],
                       onChanged: (v) => setState(() => _unit = v ?? _unit),
                     ),
@@ -512,9 +519,7 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                'How long a device can go without checking this table again. '
-                'Leave empty to check at every sync. '
-                'From $_minPeriodSeconds seconds to ${_maxPeriodDays(_table)} days.',
+                context.l.periodHelp('$_minPeriodSeconds', '${_maxPeriodDays(_table)}'),
                 style: TextStyle(fontSize: 12, color: scheme.outline),
               ),
               const SizedBox(height: 16),
@@ -523,7 +528,7 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
                 minLines: 2,
                 maxLines: 4,
                 decoration: InputDecoration(
-                  labelText: 'Description (optional)',
+                  labelText: context.l.descriptionOptional,
                   hintText: text.description,
                   isDense: true,
                 ),
@@ -533,8 +538,8 @@ class _SyncTableDialogState extends State<_SyncTableDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _submit, child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
+        FilledButton(onPressed: _submit, child: Text(context.l.save)),
       ],
     );
   }

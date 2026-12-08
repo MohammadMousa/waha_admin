@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../widgets/waha_filter_controls.dart';
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -73,7 +75,7 @@ class _AdvertisementsScreenState extends State<AdvertisementsScreen> {
   Future<void> _loadSlides() async {
     final base = _resourceBase;
     if (base == null) {
-      setState(() { _error = 'Could not resolve store'; _loadingSlides = false; });
+      setState(() { _error = context.l.resolveStoreFailed; _loadingSlides = false; });
       return;
     }
     setState(() { _slides.clear(); _loadingSlides = true; _error = null; _successMsg = null; });
@@ -91,10 +93,10 @@ class _AdvertisementsScreenState extends State<AdvertisementsScreen> {
       } else if (resp.statusCode == 404) {
         _pageExists = false;
       } else {
-        _error = 'Failed to load: HTTP ${resp.statusCode}';
+        _error = context.l.loadHttpFailed('${resp.statusCode}');
       }
     } catch (e) {
-      if (mounted) _error = 'Network error: $e';
+      if (mounted) _error = context.l.networkError('$e');
     }
     if (mounted) setState(() => _loadingSlides = false);
   }
@@ -145,16 +147,16 @@ class _AdvertisementsScreenState extends State<AdvertisementsScreen> {
     return showDialog<String>(
       context: ctx,
       builder: (dCtx) => AlertDialog(
-        title: const Text('Display name'),
+        title: Text(context.l.displayName),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Display name'),
+          decoration: InputDecoration(hintText: context.l.displayName),
           onSubmitted: (_) => Navigator.of(dCtx).pop(ctrl.text.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dCtx).pop(null), child: const Text('Skip')),
-          FilledButton(onPressed: () => Navigator.of(dCtx).pop(ctrl.text.trim()), child: const Text('Add')),
+          TextButton(onPressed: () => Navigator.of(dCtx).pop(null), child: Text(context.l.skip)),
+          FilledButton(onPressed: () => Navigator.of(dCtx).pop(ctrl.text.trim()), child: Text(context.l.add)),
         ],
       ),
     );
@@ -165,16 +167,16 @@ class _AdvertisementsScreenState extends State<AdvertisementsScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename'),
+        title: Text(context.l.rename),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Display name'),
+          decoration: InputDecoration(hintText: context.l.displayName),
           onSubmitted: (_) => Navigator.pop(ctx, ctrl.text.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Rename')),
+          TextButton(onPressed: () => Navigator.pop(ctx, null), child: Text(context.l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(context.l.rename)),
         ],
       ),
     );
@@ -251,7 +253,7 @@ $slideHtml
 
   Future<bool> _save() async {
     if (_slides.isEmpty) {
-      setState(() => _error = 'Add at least one image first.');
+      setState(() => _error = context.l.addImageFirst);
       return false;
     }
     final token = context.read<AuthState>().token;
@@ -265,7 +267,7 @@ $slideHtml
       await ApiClient().uploadAsset(slug, _pagesDir, bytes, _filename, 'text/html', token,
           nameOverride: _filename);
       if (!mounted) return false;
-      setState(() => _successMsg = 'Saved.');
+      setState(() => _successMsg = context.l.savedDot);
       return true;
     } catch (e) {
       if (!mounted) return false;
@@ -339,9 +341,9 @@ $slideHtml
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PageTitle('Advertisements'),
+                  PageTitle(context.l.navAdvertisements),
                   Text(
-                    _selectedStore != null ? 'Branch: ${_selectedStore!.label()}' : 'Global scope',
+                    _selectedStore != null ? context.l.storeScopeBranch(_selectedStore!.label()) : context.l.globalScope,
                     style: TextStyle(fontSize: 11, color: scheme.outline),
                   ),
                 ],
@@ -354,53 +356,36 @@ $slideHtml
                 ),
               FilledButton.icon(
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add image'),
+                label: Text(context.l.addImage),
                 onPressed: busy ? null : _addSlide,
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.stay_current_portrait_outlined, size: 16),
-                label: const Text('Preview'),
+                label: Text(context.l.preview),
                 onPressed: (busy || _slides.isEmpty) ? null : _previewKiosk,
               ),
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: (busy || _slides.isEmpty) ? null : () => _save(),
-                child: Text(_pageExists ? 'Save' : 'Create'),
+                child: Text(_pageExists ? context.l.save : context.l.create),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outline.withValues(alpha: 0.35)),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<Store?>(
-                value: _selectedStore,
-                isDense: true,
-                style: TextStyle(fontSize: 13, color: scheme.onSurface),
-                items: [
-                  DropdownMenuItem<Store?>(
-                    value: null,
-                    child: Text('Select Branch',
-                        style: TextStyle(fontSize: 13, color: scheme.outline)),
-                  ),
-                  ...branches.map((s) => DropdownMenuItem<Store?>(
-                    value: s,
-                    child: Text(s.label()),
-                  )),
-                ],
-                onChanged: busy ? null : (s) {
-                  setState(() => _selectedStore = s);
-                  _loadSlides();
-                },
-              ),
-            ),
-          ),
+          WahaFilterDropdown<Store?>(
+      value: _selectedStore,
+      hint: context.l.selectBranch,
+      items: [
+        DropdownMenuItem<Store?>(value: null, child: Text(context.l.selectBranch)),
+        for (final s in branches) DropdownMenuItem<Store?>(value: s, child: Text(s.label())),
+      ],
+      onChanged: (s) {
+        if (busy) return;
+        setState(() => _selectedStore = s);
+        _loadSlides();
+      },
+    ),
           const SizedBox(height: 10),
           if (_error != null)
             Padding(
@@ -426,9 +411,9 @@ $slideHtml
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.burst_mode_outlined, size: 56, color: scheme.outlineVariant),
           const SizedBox(height: 12),
-          Text('No images yet', style: TextStyle(fontSize: 16, color: scheme.outline, fontWeight: FontWeight.w600)),
+          Text(context.l.noImagesYet, style: TextStyle(fontSize: 16, color: scheme.outline, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Tap "Add image" to upload the first slide', style: TextStyle(fontSize: 13, color: scheme.outline)),
+          Text(context.l.tapAddImage, style: TextStyle(fontSize: 13, color: scheme.outline)),
         ]),
       );
     }
@@ -566,10 +551,10 @@ $slideHtml
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _Btn(Icons.stay_current_portrait_outlined, 'Preview',
+                    _Btn(Icons.stay_current_portrait_outlined, context.l.preview,
                         () => _showPreview(context, slide)),
-                    _Btn(Icons.drive_file_rename_outline, 'Rename', () => _renameSlide(i)),
-                    _Btn(Icons.copy_outlined, 'Dup', () => setState(() => _slides.insert(
+                    _Btn(Icons.drive_file_rename_outline, context.l.rename, () => _renameSlide(i)),
+                    _Btn(Icons.copy_outlined, context.l.duplicateShort, () => setState(() => _slides.insert(
                         i + 1,
                         _Slide(resourceId: slide.resourceId,
                             label: slide.label.isEmpty ? 'copy' : '${slide.label} copy',
@@ -579,11 +564,11 @@ $slideHtml
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: const Text('Remove image?'),
-                            content: const Text('Removes it from the slideshow only.'),
+                            title: Text(context.l.removeImage),
+                            content: Text(context.l.removeFromSlideshow),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+                              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.remove)),
                             ],
                           ),
                         );
@@ -637,7 +622,7 @@ $slideHtml
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close', style: TextStyle(color: Colors.white)),
+              child: Text(context.l.close, style: TextStyle(color: Colors.white)),
             ),
           ],
         ),

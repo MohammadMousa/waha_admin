@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -108,8 +109,8 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
         storeId: 1, pushTarget: target,
       );
       setState(() => _successMsg = target == 'POS'
-          ? 'Orders will now be sent to Odoo Point of Sale.'
-          : 'Orders will now be sent to Odoo Sales.');
+          ? context.l.ordersToPos
+          : context.l.ordersToSales);
     } catch (e) {
       setState(() { _pushTarget = previous; _error = e.toString(); });
     } finally {
@@ -137,7 +138,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       _keyCtrl.clear();
       _userCtrl.clear();
       await _loadStatus();
-      setState(() => _successMsg = 'Connection saved.');
+      setState(() => _successMsg = context.l.connectionSaved);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -153,8 +154,8 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       final count = await ApiClient().oodooPullCategories(token, storeId: 1);
       await _loadStatus();
       setState(() => _successMsg = count > 0
-          ? 'Pulled $count categories from Odoo.'
-          : 'Categories already up to date.');
+          ? context.l.pulledCategories('$count')
+          : context.l.categoriesUpToDate);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -170,11 +171,11 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       final (pulled, visible) = await ApiClient().oodooPullProducts(token, storeId: 1);
       await _loadStatus();
       if (pulled > 0) {
-        setState(() => _successMsg = 'Pulled $pulled products from Odoo.');
+        setState(() => _successMsg = context.l.pulledProducts('$pulled'));
       } else if (visible > 0) {
-        setState(() => _successMsg = 'Already up to date. $visible products available.');
+        setState(() => _successMsg = context.l.upToDateCount('$visible'));
       } else {
-        setState(() => _successMsg = 'Already up to date. No products in scope.');
+        setState(() => _successMsg = context.l.upToDateNone);
       }
     } catch (e) {
       setState(() => _error = e.toString());
@@ -193,7 +194,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       final added = result['added'] ?? 0;
       final updated = result['updated'] ?? 0;
       final skipped = result['skipped'] ?? 0;
-      setState(() => _successMsg = '${fmtCount(added)} added, ${fmtCount(updated)} updated, ${fmtCount(skipped)} skipped.');
+      setState(() => _successMsg = context.l.pushResult(fmtCount(added), fmtCount(updated), fmtCount(skipped)));
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -216,8 +217,8 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       if (orphaned.isNotEmpty && mounted) {
         await _showOrphanedProductsDialog(remapped, deadDeleted, conflicts, orphaned);
       } else {
-        setState(() => _successMsg = '${fmtCount(remapped)} remapped, ${fmtCount(deadDeleted)} dead mappings deleted'
-            '${conflicts > 0 ? ', ${fmtCount(conflicts)} conflicts' : ''}.');
+        setState(() => _successMsg = '${context.l.repairResult(fmtCount(remapped), fmtCount(deadDeleted))}'
+            '${conflicts > 0 ? context.l.conflictsCount(fmtCount(conflicts)) : ''}.');
       }
     } catch (e) {
       setState(() => _error = e.toString());
@@ -242,21 +243,20 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
           final done = resultMsg != null || errorMsg != null;
           return AlertDialog(
             icon: Icon(Icons.warning_amber_rounded, color: Colors.orange.shade700, size: 32),
-            title: const Text('Repair Mappings'),
+            title: Text(context.l.repairMappings),
             content: SelectableText(
               resultMsg ??
               errorMsg ??
-              '${fmtCount(remapped)} remapped, ${fmtCount(deadDeleted)} dead mappings deleted'
-              '${conflicts > 0 ? ', ${fmtCount(conflicts)} conflicts' : ''}.\n\n'
-              '${fmtCount(orphanedIds.length)} product(s) have no Odoo link and could not be remapped. '
-              'Delete them from Waha? This deactivates them (hidden from customers) and preserves order history — it does not permanently erase them.',
+              '${context.l.repairResult(fmtCount(remapped), fmtCount(deadDeleted))}'
+              '${conflicts > 0 ? context.l.conflictsCount(fmtCount(conflicts)) : ''}.\n\n'
+              '${context.l.orphanedBody(fmtCount(orphanedIds.length))}',
             ),
             actions: done
-                ? [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))]
+                ? [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.ok))]
                 : [
                     TextButton(
                       onPressed: deleting ? null : () => Navigator.pop(ctx),
-                      child: const Text('No'),
+                      child: Text(context.l.no),
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
@@ -276,16 +276,16 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                         setSt(() {
                           deleting = false;
                           if (failed.isEmpty) {
-                            resultMsg = '${fmtCount(okCount)} product(s) deactivated in Waha.';
+                            resultMsg = context.l.deactivatedCount(fmtCount(okCount));
                           } else {
-                            errorMsg = '${fmtCount(okCount)} deactivated, ${fmtCount(failed.length)} failed:\n${failed.join('\n')}';
+                            errorMsg = '${context.l.deactivatedFailed(fmtCount(okCount), fmtCount(failed.length))}\n${failed.join('\n')}';
                           }
                         });
                       },
                       child: deleting
                           ? const SizedBox(width: 18, height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Yes, Delete'),
+                          : Text(context.l.yesDelete),
                     ),
                   ],
           );
@@ -302,8 +302,8 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       final count = await ApiClient().oodooPushOrders(token, storeId: 1);
       await _loadStatus();
       setState(() => _successMsg = count > 0
-          ? 'Pushed $count order(s) to Odoo.'
-          : 'No pending orders to push.');
+          ? context.l.pushedOrders('$count')
+          : context.l.noPendingOrders);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -311,11 +311,12 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
     }
   }
 
-  static const _refusalReasons = {
-    'STILL_PENDING': 'still waiting to be processed',
-    'ORDER_SENT_TO_ODOO': 'an order already sent to Odoo — kept for reporting',
-    'NOT_FOUND': 'no longer exists',
-  };
+  String _refusalReason(String code) => switch (code) {
+        'STILL_PENDING' => context.l.reasonPending,
+        'ORDER_SENT_TO_ODOO' => context.l.reasonSent,
+        'NOT_FOUND' => context.l.reasonMissing,
+        _ => code,
+      };
 
   Future<void> _deleteHistoryRows(List<int> ids) async {
     final token = _token;
@@ -323,14 +324,14 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete sync history'),
-        content: Text('Delete ${fmtCount(ids.length)} selected record(s)? This cannot be undone.'),
+        title: Text(context.l.deleteSyncHistory),
+        content: Text(context.l.deleteRecordsBody(fmtCount(ids.length))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -343,18 +344,18 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
       final deleted = (result['deleted'] as num?)?.toInt() ?? 0;
       final refused = ((result['refused'] as List?) ?? const []).cast<Map<String, dynamic>>();
       if (refused.isEmpty) {
-        setState(() => _successMsg = '${fmtCount(deleted)} deleted.');
+        setState(() => _successMsg = context.l.deletedCount(fmtCount(deleted)));
       } else if (mounted) {
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             icon: const Icon(Icons.info_outline, size: 32),
-            title: const Text('Delete sync history'),
+            title: Text(context.l.deleteSyncHistory),
             content: SelectableText(
-              '${fmtCount(deleted)} deleted, ${fmtCount(refused.length)} kept:\n\n'
-              '${refused.map((r) => '#${r['id']}: ${_refusalReasons[r['reason']] ?? r['reason']}').join('\n')}',
+              '${context.l.deletedKept(fmtCount(deleted), fmtCount(refused.length))}\n\n'
+              '${refused.map((r) => '#${r['id']}: ${_refusalReason('${r['reason']}')}').join('\n')}',
             ),
-            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.ok))],
           ),
         );
       }
@@ -397,13 +398,9 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 12),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Odoo Integration'),
+                      PageTitle(context.l.navOdoo),
                       const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.refresh_outlined),
-                        tooltip: 'Refresh',
-                        onPressed: _loading ? null : _loadStatus,
-                      ),
+                      PageRefresh(onPressed: _loading ? null : _loadStatus),
                     ],
                   ),
                 ),
@@ -426,7 +423,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
 
 
                   if (!_inherited) ...[
-                    Text('Connection', style: Theme.of(context).textTheme.titleMedium
+                    Text(context.l.connection, style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     Form(
@@ -435,28 +432,28 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                         children: [
                           TextFormField(
                             controller: _urlCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Odoo Base URL',
+                            decoration: InputDecoration(
+                              labelText: context.l.odooBaseUrl,
                               hintText: 'https://mycompany.odoo.com',
                               prefixIcon: Icon(Icons.link),
                             ),
                             keyboardType: TextInputType.url,
                             validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Required' : null,
+                                (v == null || v.trim().isEmpty) ? context.l.requiredField : null,
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _userCtrl,
                             decoration: InputDecoration(
                               labelText: _configured
-                                  ? 'Odoo Username (leave blank to keep current)'
-                                  : 'Odoo Username',
+                                  ? context.l.odooUserKeep
+                                  : context.l.odooUser,
                               hintText: 'admin@mycompany.com',
                               prefixIcon: const Icon(Icons.person_outline),
                             ),
                             keyboardType: TextInputType.emailAddress,
                             validator: (v) {
-                              if (!_configured && (v == null || v.trim().isEmpty)) return 'Required';
+                              if (!_configured && (v == null || v.trim().isEmpty)) return context.l.requiredField;
                               return null;
                             },
                           ),
@@ -465,32 +462,32 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                             controller: _keyCtrl,
                             decoration: InputDecoration(
                               labelText: _configured
-                                  ? 'API Key (leave blank to keep current)'
-                                  : 'API Key',
+                                  ? context.l.apiKeyKeep
+                                  : context.l.apiKey,
                               prefixIcon: const Icon(Icons.key),
                             ),
                             obscureText: true,
                             validator: (v) {
-                              if (!_configured && (v == null || v.trim().isEmpty)) return 'Required';
+                              if (!_configured && (v == null || v.trim().isEmpty)) return context.l.requiredField;
                               return null;
                             },
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _overrideCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Customer Name (Override, optional)',
+                            decoration: InputDecoration(
+                              labelText: context.l.customerOverride,
                               hintText: 'e.g. oasis.kiosks',
                               prefixIcon: Icon(Icons.person_pin_outlined),
-                              helperText: 'All orders use this Odoo customer instead of device/user identity.',
+                              helperText: context.l.customerOverrideHelp,
                             ),
                           ),
                           if (_showCreateMissing)
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Create missing products in Odoo'),
-                              subtitle: const Text(
-                                  'When an order has a product Odoo does not know, create it (barcode, price without VAT, category "waha_products").'),
+                              title: Text(context.l.createMissingInOdoo),
+                              subtitle: Text(
+                                  context.l.createMissingHelp),
                               value: _createMissing,
                               onChanged: _loading ? null : (v) => setState(() => _createMissing = v),
                             ),
@@ -502,7 +499,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                                   ? const SizedBox(width: 16, height: 16,
                                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : const Icon(Icons.save_outlined),
-                              label: const Text('Save Connection'),
+                              label: Text(context.l.saveConnection),
                               onPressed: _loading ? null : _save,
                             ),
                           ),
@@ -512,14 +509,14 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 16),
-                    Text('Catalog Sync', style: Theme.of(context).textTheme.titleMedium
+                    Text(context.l.catalogSync, style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text('Pulls data from Odoo into Waha. Incremental after first run.',
+                    Text(context.l.catalogSyncHelp,
                         style: TextStyle(color: scheme.outline, fontSize: 13)),
                     const SizedBox(height: 12),
                     _SyncRow(
-                      label: 'Categories',
+                      label: context.l.navCategories,
                       icon: Icons.category_outlined,
                       lastSync: _lastCatSync,
                       enabled: _configured && !_loading,
@@ -527,7 +524,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                     ),
                     const SizedBox(height: 10),
                     _SyncRow(
-                      label: 'Products',
+                      label: context.l.navProducts,
                       icon: Icons.inventory_2_outlined,
                       lastSync: _lastProdSync,
                       enabled: _configured && !_loading,
@@ -548,11 +545,11 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Mappings', style: TextStyle(fontWeight: FontWeight.w600)),
+                                  Text(context.l.mappings, style: TextStyle(fontWeight: FontWeight.w600)),
                                   Text(
                                     _repairing
-                                        ? 'Repairing… this can take a few minutes on large catalogs.'
-                                        : 'Fixes broken product links after switching Odoo accounts or "Record does not exist" errors.',
+                                        ? context.l.repairing
+                                        : context.l.repairHelp,
                                     style: TextStyle(fontSize: 12, color: scheme.outline),
                                   ),
                                 ],
@@ -568,7 +565,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                                   ? const SizedBox(width: 14, height: 14,
                                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.deepOrange))
                                   : const SizedBox.shrink(),
-                              label: const Text('Repair Mappings'),
+                              label: Text(context.l.repairMappings),
                             ),
                           ],
                         ),
@@ -577,16 +574,16 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 16),
-                    Text('Order Push', style: Theme.of(context).textTheme.titleMedium
+                    Text(context.l.orderPush, style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text('Where orders pushed to Odoo end up.',
+                    Text(context.l.orderPushHelp,
                         style: TextStyle(color: scheme.outline, fontSize: 13)),
                     const SizedBox(height: 12),
                     SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'SALES', label: Text('Sales'), icon: Icon(Icons.receipt_long_outlined)),
-                        ButtonSegment(value: 'POS', label: Text('Point of Sale'), icon: Icon(Icons.point_of_sale_outlined)),
+                      segments: [
+                        ButtonSegment(value: 'SALES', label: Text(context.l.sales), icon: Icon(Icons.receipt_long_outlined)),
+                        ButtonSegment(value: 'POS', label: Text(context.l.pointOfSale), icon: Icon(Icons.point_of_sale_outlined)),
                       ],
                       selected: {_pushTarget},
                       onSelectionChanged: (_configured && !_loading)
@@ -606,7 +603,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text('Order Sync Queue',
+                          child: Text(context.l.orderSyncQueue,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700)),
                         ),
@@ -615,7 +612,7 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
                               ? const SizedBox(width: 14, height: 14,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                               : const Icon(Icons.upload_outlined, size: 18),
-                          label: const Text('Push Now'),
+                          label: Text(context.l.pushNow),
                           onPressed: _configured && !_loading && (_queue?['ready'] ?? 0) > 0
                               ? _pushOrders : null,
                         ),
@@ -657,10 +654,10 @@ class _StatusCard extends StatelessWidget {
         ? scheme.outline
         : inherited ? Colors.blue.shade700 : Colors.green.shade700;
     final String title = !configured
-        ? 'Not configured'
-        : inherited ? 'Inherited from store $ownerStoreId' : 'Connected';
+        ? context.l.notConfigured
+        : inherited ? context.l.inheritedFrom('$ownerStoreId') : context.l.connected;
     final String? subtitle = inherited
-        ? 'Push orders only. Switch to the owner store to configure or pull catalog.'
+        ? context.l.pushOnly
         : (baseUrl != null && baseUrl!.isNotEmpty ? baseUrl : null);
     final IconData icon = !configured
         ? Icons.radio_button_unchecked
@@ -719,7 +716,7 @@ class _SyncRow extends StatelessWidget {
                 children: [
                   Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(
-                    lastSync != null ? 'Last sync: ${_fmtTs(lastSync!)}' : 'Never synced',
+                    lastSync != null ? context.l.lastSyncAt(_fmtTs(lastSync!)) : context.l.neverSynced,
                     style: TextStyle(fontSize: 12, color: scheme.outline),
                   ),
                 ],
@@ -732,13 +729,13 @@ class _SyncRow extends StatelessWidget {
                   side: const BorderSide(color: Colors.deepOrange),
                 ),
                 onPressed: enabled ? onForcePull : null,
-                child: const Text('Force Full Pull'),
+                child: Text(context.l.forceFullPull),
               ),
               const SizedBox(width: 8),
             ],
             FilledButton(
               onPressed: enabled ? onPull : null,
-              child: const Text('Pull'),
+              child: Text(context.l.pull),
             ),
           ],
         ),
@@ -763,19 +760,19 @@ class _QueueStats extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = (queue['pending'] as num?)?.toInt() ?? 0;
     final ready = (queue['ready'] as num?)?.toInt() ?? 0;
-    // "Pending" alone was confusing next to Push Now finding nothing to do —
+    // context.l.pending alone was confusing next to Push Now finding nothing to do —
     // a PENDING row can still be inside its retry backoff window. Show both.
     return Row(
       children: [
         _Chip(
-          label: pending > 0 ? 'Pending (${fmtCount(ready)} ready)' : 'Pending',
+          label: pending > 0 ? context.l.pendingReady(fmtCount(ready)) : context.l.pending,
           value: fmtCount(pending),
           color: Colors.orange,
         ),
         const SizedBox(width: 8),
-        _Chip(label: 'Failed', value: fmtCount(queue['failed'] ?? 0), color: Colors.red),
+        _Chip(label: context.l.failed, value: fmtCount(queue['failed'] ?? 0), color: Colors.red),
         const SizedBox(width: 8),
-        _Chip(label: 'Done', value: fmtCount(queue['done'] ?? 0), color: Colors.green),
+        _Chip(label: context.l.done, value: fmtCount(queue['done'] ?? 0), color: Colors.green),
       ],
     );
   }
@@ -866,7 +863,7 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
   // skipReasons: {"NullPointerException": 1018} -> one line per reason.
   String _skipTooltip(Map<String, dynamic> r) {
     final reasons = (r['skipReasons'] as Map?) ?? const {};
-    if (reasons.isEmpty) return '${fmtCount(r['productsSkipped'])} product(s) skipped';
+    if (reasons.isEmpty) return context.l.productsSkippedCount(fmtCount(r['productsSkipped']));
     return reasons.entries.map((e) => '${e.key}: ${fmtCount(e.value as num)}').join('\n');
   }
 
@@ -874,11 +871,11 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
     final text = Text.rich(TextSpan(
       style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
       children: [
-        TextSpan(text: 'Pulled: ${fmtCount(r['categoriesPulled'])} categories, '
-            '${fmtCount(r['productsPulled'])} products'),
+        TextSpan(text: context.l.pulledSummary(
+            fmtCount(r['categoriesPulled']), fmtCount(r['productsPulled']))),
         if ((r['productsSkipped'] ?? 0) > 0)
           TextSpan(
-            text: ', ${fmtCount(r['productsSkipped'])} skipped',
+            text: context.l.skippedSuffix(fmtCount(r['productsSkipped'])),
             style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.w600),
           ),
       ],
@@ -896,11 +893,11 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Automatic pull', style: Theme.of(context).textTheme.titleMedium
+        Text(context.l.automaticPull, style: Theme.of(context).textTheme.titleMedium
             ?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(
-            'Categories and products are pulled automatically every day at 06:00 KSA.',
+            context.l.automaticPullHelp,
             style: TextStyle(color: scheme.outline, fontSize: 13)),
         const SizedBox(height: 12),
         Container(
@@ -918,16 +915,17 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                   children: [
                     Expanded(
                       child: last == null
-                          ? Text('No sync requests yet.', style: TextStyle(color: scheme.outline))
+                          ? Text(context.l.noSyncRequests, style: TextStyle(color: scheme.outline))
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                     _expanded
-                                        ? 'Sync History (Latest ${latest5.length})'
-                                        : 'Last sync request: ${_fmtLocal(last['startedAt'])} '
-                                            '(${last['triggeredBy'] == 'SCHEDULED' ? 'scheduled' : 'manual'}, '
-                                            '${(last['status'] ?? '').toString().toLowerCase()})',
+                                        ? context.l.historyLatest('${latest5.length}')
+                                        : context.l.lastSyncRequest(
+                                            _fmtLocal(last['startedAt']),
+                                            last['triggeredBy'] == 'SCHEDULED' ? context.l.scheduled : context.l.manual,
+                                            (last['status'] ?? '').toString().toLowerCase()),
                                     style: const TextStyle(fontWeight: FontWeight.w600)),
                                 if (!_expanded) ...[
                                   const SizedBox(height: 4),
@@ -950,7 +948,7 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                       TextButton.icon(
                         onPressed: () => setState(() => _expanded = !_expanded),
                         icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18),
-                        label: Text(_expanded ? 'Hide details' : 'Show details'),
+                        label: Text(_expanded ? context.l.hideDetails : context.l.showDetails),
                       ),
                   ],
                 ),
@@ -976,7 +974,7 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                           }
                         }),
                       ),
-                      Text('${fmtCount(_selected.length)} selected', style: TextStyle(color: scheme.outline, fontSize: 13)),
+                      Text(context.l.selectedCount(fmtCount(_selected.length)), style: TextStyle(color: scheme.outline, fontSize: 13)),
                       const Spacer(),
                       if (_selected.isNotEmpty)
                         OutlinedButton.icon(
@@ -990,7 +988,7 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                             widget.onDelete(ids);
                           },
                           icon: const Icon(Icons.delete_outline, size: 16),
-                          label: const Text('Delete'),
+                          label: Text(context.l.delete),
                         ),
                     ],
                   ),
@@ -1015,14 +1013,14 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                   children: [
                     TableRow(
                       decoration: BoxDecoration(color: scheme.surfaceContainerHighest),
-                      children: const [
+                      children: [
                         _HistoryHeaderCell(''),
-                        _HistoryHeaderCell('Started'),
-                        _HistoryHeaderCell('Trigger'),
-                        _HistoryHeaderCell('Categories', alignEnd: true),
-                        _HistoryHeaderCell('Products', alignEnd: true),
-                        _HistoryHeaderCell('Status'),
-                        _HistoryHeaderCell('Details'),
+                        _HistoryHeaderCell(context.l.started),
+                        _HistoryHeaderCell(context.l.trigger),
+                        _HistoryHeaderCell(context.l.navCategories, alignEnd: true),
+                        _HistoryHeaderCell(context.l.navProducts, alignEnd: true),
+                        _HistoryHeaderCell(context.l.status),
+                        _HistoryHeaderCell(context.l.details),
                       ],
                     ),
                     ...latest5.map((r) => TableRow(children: [
@@ -1037,7 +1035,7 @@ class _SyncHistorySectionState extends State<_SyncHistorySection> {
                             }),
                           )),
                           _HistoryCell(Text(_fmtLocal(r['startedAt']))),
-                          _HistoryCell(Text(r['triggeredBy'] == 'SCHEDULED' ? 'Scheduled' : 'Manual')),
+                          _HistoryCell(Text(r['triggeredBy'] == 'SCHEDULED' ? context.l.scheduled : context.l.manual)),
                           _HistoryCell(Text(fmtCount(r['categoriesPulled'])), alignEnd: true),
                           _HistoryCell(Text(fmtCount(r['productsPulled'])), alignEnd: true),
                           _HistoryCell(Text('${r['status'] ?? ''}',

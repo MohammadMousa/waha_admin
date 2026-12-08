@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/store.dart';
+import '../widgets/pill_tabs.dart';
+import '../widgets/follows_branch.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -14,17 +16,6 @@ import '../widgets/orders_chart.dart';
 import '../widgets/monthly_bar_chart.dart';
 import '../utils/number_format.dart';
 import '../widgets/recent_orders_table.dart';
-import '../widgets/waha_filter_controls.dart';
-
-/// `getReportStores` (the source of the `stores` list passed around this
-/// screen) returns only `{id, name}` — no display name — so the label is
-/// resolved through [storesById], built from `getAdminStores` (the same
-/// endpoint the Stores admin screen uses).
-String branchLabel(Map<String, dynamic> s, Map<int, Store> storesById) {
-  final id = (s['id'] as num?)?.toInt();
-  final displayName = storesById[id]?.displayName;
-  return displayName?['en'] ?? displayName?['ar'] ?? s['name']?.toString() ?? '';
-}
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -33,14 +24,12 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with FollowsBranch {
   Map<String, dynamic>? _kpis;
   List<Map<String, dynamic>> _revenueSeries = [];
   List<Map<String, dynamic>> _ordersSeries = [];
   List<Map<String, dynamic>> _monthlyRevenue = [];
   List<Map<String, dynamic>> _recentOrders = [];
-  List<Map<String, dynamic>> _stores = [];
-  Map<int, Store> _storesById = {};
   int? _storeId;
 
   bool _loading = true;
@@ -49,6 +38,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _revenuePeriod = '1m';
   String _ordersPeriod = '1m';
   String _monthlyPeriod = '6m';
+
+  @override
+  void applyBranch(int? id) => _storeId = id;
+
+  @override
+  void reloadForBranch() {
+    _load();
+  }
 
   @override
   void initState() {
@@ -68,8 +65,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         api.getDashboardSeries(token, 'orders', _ordersPeriod, storeId: _storeId),
         api.getDashboardMonthly(token, _monthlyPeriod, storeId: _storeId),
         api.getRecentOrders(token, storeId: _storeId),
-        if (_stores.isEmpty) api.getReportStores(token),
-        if (_stores.isEmpty) api.getStoresForPicker(token),
       ]);
       if (!mounted) return;
       // ignore: unnecessary_cast
@@ -79,10 +74,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _ordersSeries = (results[2] as List).cast<Map<String, dynamic>>();
         _monthlyRevenue = (results[3] as List).cast<Map<String, dynamic>>();
         _recentOrders = (results[4] as List).cast<Map<String, dynamic>>();
-        if (results.length > 5) {
-          _stores = (results[5] as List).cast<Map<String, dynamic>>();
-          _storesById = {for (final s in (results[6] as List<Store>)) s.id: s};
-        }
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -113,11 +104,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).pushReplacementNamed(Routes.login);
   }
 
-  void _onStoreChanged(int? storeId) {
-    setState(() => _storeId = storeId);
-    _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -141,7 +127,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           children: [
                             Text(_error!, style: TextStyle(color: scheme.error)),
                             const SizedBox(height: 16),
-                            FilledButton(onPressed: _load, child: const Text('Retry')),
+                            FilledButton(onPressed: _load, child: Text(context.l.retry)),
                           ],
                         ),
                       )
@@ -152,14 +138,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _Header(
-                                onRefresh: _load,
-                                stores: _stores,
-                                storesById: _storesById,
-                                selectedStoreId: _storeId,
-                                onStoreChanged: _onStoreChanged,
-                              ),
-                              const SizedBox(height: 24),
+                              _Header(onRefresh: _load),
 
                               // ── KPI cards ───────────────────────────────
                               _KpiRow(
@@ -174,14 +153,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 narrow,
                                 _OverviewCard(kpis: _kpis ?? {}),
                                 _ChartCard(
-                                  title: 'Revenue',
+                                  title: context.l.revenue,
                                   periods: const ['7d', '15d', '1m', '3m'],
                                   selected: _revenuePeriod,
                                   onPeriod: (p) {
                                     setState(() => _revenuePeriod = p);
                                     _loadSeries();
                                   },
-                                  child: RevenueChart(series: _revenueSeries),
+                                  child: _ltr(RevenueChart(series: _revenueSeries)),
                                 ),
                                 aFlex: 1,
                                 bFlex: 3,
@@ -190,7 +169,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                               // ── Revenue by months bar chart ──────────────
                               _ChartCard(
-                                title: 'Revenue by months',
+                                title: context.l.revenueByMonths,
                                 unit: riyalSign,
                                 periods: const ['6m', '1y', '2y'],
                                 selected: _monthlyPeriod,
@@ -198,7 +177,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   setState(() => _monthlyPeriod = p);
                                   _loadSeries();
                                 },
-                                child: MonthlyBarChart(series: _monthlyRevenue),
+                                child: _ltr(MonthlyBarChart(series: _monthlyRevenue)),
                               ),
                               const SizedBox(height: 20),
 
@@ -206,18 +185,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               _pair(
                                 narrow,
                                 _ChartCard(
-                                  title: 'Orders',
+                                  title: context.l.orders,
                                   periods: const ['7d', '15d', '1m', '3m'],
                                   selected: _ordersPeriod,
                                   onPeriod: (p) {
                                     setState(() => _ordersPeriod = p);
                                     _loadSeries();
                                   },
-                                  child: OrdersChart(series: _ordersSeries),
+                                  child: _ltr(OrdersChart(series: _ordersSeries)),
                                 ),
                                 RecentOrdersTable(
                                   orders: _recentOrders.take(5).toList(),
                                 ),
+                                aFlex: 2,
                               ),
 
                               const SizedBox(height: 40),
@@ -231,6 +211,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
+
+String _periodLabel(AppLocalizations l, String period) => switch (period) {
+      '7d' => l.period7d,
+      '15d' => l.period15d,
+      '1m' => l.period1m,
+      '3m' => l.period3m,
+      '6m' => l.period6m,
+      '1y' => l.period1y,
+      '2y' => l.period2y,
+      _ => period,
+    };
+
+/// Charts keep their time axis left to right in Arabic too.
+Widget _ltr(Widget chart) => Directionality(textDirection: TextDirection.ltr, child: chart);
 
 /// Two cards side by side on wide screens; stacked, each at full width, on
 /// phones.
@@ -260,42 +254,14 @@ Widget _pair(bool narrow, Widget a, Widget b, {int aFlex = 1, int bFlex = 1}) {
 
 class _Header extends StatelessWidget {
   final VoidCallback onRefresh;
-  final List<Map<String, dynamic>> stores;
-  final Map<int, Store> storesById;
-  final int? selectedStoreId;
-  final ValueChanged<int?> onStoreChanged;
-
-  const _Header({
-    required this.onRefresh,
-    required this.stores,
-    required this.storesById,
-    required this.selectedStoreId,
-    required this.onStoreChanged,
-  });
+  const _Header({required this.onRefresh});
 
   @override
   Widget build(BuildContext context) => Row(
         children: [
-          PageTitle('Dashboard'),
+          PageTitle(context.l.navDashboard),
           const Spacer(),
-          WahaFilterDropdown<int?>(
-            value: selectedStoreId,
-            hint: 'Select Branch',
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Select Branch')),
-              ...stores.map((s) => DropdownMenuItem(
-                    value: (s['id'] as num).toInt(),
-                    child: Text(branchLabel(s, storesById)),
-                  )),
-            ],
-            onChanged: onStoreChanged,
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: const Icon(Icons.refresh_outlined),
-            tooltip: 'Refresh',
-            onPressed: onRefresh,
-          ),
+          PageRefresh(onPressed: onRefresh),
         ],
       );
 }
@@ -326,24 +292,24 @@ class _KpiRow extends StatelessWidget {
 
           final cards = [
             KpiCard(
-              label: 'TODAY REVENUE',
+              label: context.l.todayRevenue,
               value: fmtCurrency(kpis['todayRevenue']),
               pctChange:  (kpis['todayRevenuePct']  as num?)?.toDouble(),
               sparkline:  revSpark,
             ),
             KpiCard(
-              label: 'TOTAL REVENUE',
+              label: context.l.totalRevenue,
               value: fmtCurrency(kpis['totalRevenue']),
               icon: Icons.shopping_bag_outlined,
             ),
             KpiCard(
-              label: 'TODAY ORDERS',
+              label: context.l.todayOrders,
               value: fmtCount(kpis['todayOrders']),
               pctChange: (kpis['todayOrdersPct'] as num?)?.toDouble(),
               sparkline: ordSpark,
             ),
             KpiCard(
-              label: 'TOTAL ORDERS',
+              label: context.l.totalOrders,
               value: fmtCount(kpis['totalOrders']),
               icon: Icons.shopping_bag_outlined,
             ),
@@ -368,7 +334,7 @@ class _KpiRow extends StatelessWidget {
             children: cards
                 .map((c) => Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.only(right: 16),
+                        padding: const EdgeInsetsDirectional.only(end: 16),
                         child: c,
                       ),
                     ))
@@ -399,7 +365,7 @@ class _OverviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Overview',
+            Text(context.l.overview,
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -408,21 +374,21 @@ class _OverviewCard extends StatelessWidget {
             _OverviewRow(
               icon: Icons.tablet_outlined,
               value: fmtCount(kpis['totalKiosks']),
-              label: 'Total installed Kiosks',
+              label: context.l.totalKiosks,
               scheme: scheme,
             ),
             const SizedBox(height: 20),
             _OverviewRow(
               icon: Icons.track_changes_outlined,
               value: fmtCurrency(kpis['avgRevenuePerKiosk']),
-              label: 'Average Revenue Per Kiosk',
+              label: context.l.avgRevenuePerKiosk,
               scheme: scheme,
             ),
             const SizedBox(height: 20),
             _OverviewRow(
               icon: Icons.track_changes_outlined,
               value: fmtAvg(kpis['avgOrdersPerKiosk']),
-              label: 'Avg Num of Orders / Kiosk',
+              label: context.l.avgOrdersPerKiosk,
               scheme: scheme,
             ),
           ],
@@ -512,24 +478,11 @@ class _ChartCard extends StatelessWidget {
                   Text(unit!, style: TextStyle(fontSize: 13, color: scheme.outline)),
                 ],
                 const Spacer(),
-                ...periods.map((p) => Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: GestureDetector(
-                        onTap: () => onPeriod(p),
-                        child: Text(
-                          p,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: p == selected
-                                ? FontWeight.w700
-                                : FontWeight.normal,
-                            color: p == selected
-                                ? scheme.primary
-                                : scheme.outline,
-                          ),
-                        ),
-                      ),
-                    )),
+                PillTabs<String>(
+                  tabs: [for (final p in periods) (p, _periodLabel(context.l, p))],
+                  selected: selected,
+                  onSelected: onPeriod,
+                ),
               ],
             ),
             const SizedBox(height: 16),

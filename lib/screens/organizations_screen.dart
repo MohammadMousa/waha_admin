@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/organization.dart';
 import '../router/routes.dart';
 import '../state/auth_state.dart';
@@ -37,19 +38,15 @@ class OrganizationsScreen extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Organizations'),
+                      PageTitle(context.l.navOrganizations),
                       const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.refresh),
-                        tooltip: 'Refresh',
-                        onPressed: () => context.read<AuthState>().refreshOrganizations(),
-                      ),
+                      PageRefresh(onPressed: () => context.read<AuthState>().refreshOrganizations()),
                     ],
                   ),
                 ),
                 Expanded(
                   child: orgs.isEmpty
-                      ? const Center(child: Text('No organizations found.'))
+                      ? Center(child: Text(context.l.noOrganizations))
                       : CardGrid(
                           itemCount: orgs.length,
                           itemBuilder: (_, i) {
@@ -76,10 +73,10 @@ class OrganizationsScreen extends StatelessWidget {
                                     ),
                                   ),
                                   current
-                                      ? const Chip(label: Text('Current'))
+                                      ? Chip(label: Text(context.l.current))
                                       : FilledButton(
                                           onPressed: () => _explore(context, o),
-                                          child: const Text('Explore'),
+                                          child: Text(context.l.explore),
                                         ),
                                 ],
                               ),

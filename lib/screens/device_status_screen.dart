@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/order_status.dart';
+import '../widgets/branch_names.dart';
+import '../widgets/h_scroll.dart';
+import '../theme/brand.dart';
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -13,7 +18,7 @@ import '../utils/number_format.dart';
 /// Read-only online/offline dashboard for devices, backed by
 /// GET /api/admin/device-status. `online` is server-computed from the last
 /// heartbeat vs. `heartbeatMinutes` (null when monitoring is off or the
-/// device was never seen — shown as "Unknown").
+/// device was never seen — shown as context.l.unknown).
 class DeviceStatusScreen extends StatefulWidget {
   const DeviceStatusScreen({super.key});
 
@@ -121,6 +126,7 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
 
   @override
   Widget build(BuildContext context) {
+    watchBranches(context);
     if (_error != null) {
       showErrorDialogLater(context, _error!);
       _error = null;
@@ -140,21 +146,16 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Device Status'),
+                      PageTitle(context.l.navDeviceStatus),
                       if (_monitoring == false)
-                        _InfoChip('Monitoring off', Colors.grey)
+                        _InfoChip(context.l.monitoringOff, Colors.grey)
                       else if (_heartbeatMinutes != null)
-                        _InfoChip('Heartbeat: every ${fmtCount(_heartbeatMinutes)}m', scheme.primary),
+                        _InfoChip(context.l.heartbeatEvery(fmtCount(_heartbeatMinutes)), scheme.primary),
                       const Spacer(),
                       if (_serverTime != null)
-                        Text('as of ${_dtFmt.format(_serverTime!.toLocal())}',
+                        Text(context.l.asOf(_dtFmt.format(_serverTime!.toLocal())),
                             style: TextStyle(fontSize: 12, color: scheme.outline)),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.refresh),
-                        tooltip: 'Refresh',
-                        onPressed: _load,
-                      ),
+                      PageRefresh(onPressed: _load),
                     ],
                   ),
                 ),
@@ -162,22 +163,23 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 8),
                   child: Row(
                     children: [
-                      Text('Filter:', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                      Text(context.l.filterLabel, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
                       const SizedBox(width: 8),
                       DropdownButton<_OnlineFilter>(
                         value: _filter,
                         underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: _OnlineFilter.all, child: Text('All')),
-                          DropdownMenuItem(value: _OnlineFilter.online, child: Text('Online')),
-                          DropdownMenuItem(value: _OnlineFilter.offline, child: Text('Offline')),
-                          DropdownMenuItem(value: _OnlineFilter.unknown, child: Text('Unknown')),
+                        items: [
+                          DropdownMenuItem(value: _OnlineFilter.all, child: Text(context.l.all)),
+                          DropdownMenuItem(value: _OnlineFilter.online, child: Text(context.l.online)),
+                          DropdownMenuItem(value: _OnlineFilter.offline, child: Text(context.l.offline)),
+                          DropdownMenuItem(value: _OnlineFilter.unknown, child: Text(context.l.unknown)),
                         ],
                         onChanged: (v) { if (v != null) setState(() => _filter = v); },
                       ),
                     ],
                   ),
                 ),
+                if (!_loading && _items.isNotEmpty) _summary(scheme),
                 Expanded(
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())
@@ -196,11 +198,52 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
     return d == null ? '—' : _dtFmt.format(d.toLocal());
   }
 
+  /// Counts over all devices, whatever the filter shows.
+  Widget _summary(ColorScheme scheme) {
+    final online = _items.where((d) => d['online'] == true).length;
+    final offline = _items.where((d) => d['online'] == false).length;
+    final versions = {
+      for (final d in _items)
+        if (d['appVersion'] != null) d['appVersion'].toString()
+    }.toList()
+      ..sort();
+    final failed =
+        _items.fold<int>(0, (sum, d) => sum + ((d['failedOrders'] as num?)?.toInt() ?? 0));
+    Widget tile(String value, String label, [Color? color]) => SizedBox(
+          width: 170,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: color)),
+            Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          ]),
+        );
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Wrap(spacing: 24, runSpacing: 12, children: [
+        tile(fmtCount(online), context.l.online, AppColors.success),
+        tile(fmtCount(offline), context.l.offline, offline > 0 ? scheme.error : null),
+        tile(versions.isEmpty ? '—' : versions.join(', '), context.l.appVersion),
+        tile(fmtCount(failed), context.l.failedPushes, failed > 0 ? scheme.error : null),
+      ]),
+    );
+  }
+
   Widget _buildTableArea(ColorScheme scheme) {
     final rows = _filtered;
-    final cols = ['Device', 'Store', 'Status', 'Last Seen', 'App Version', 'Last Order'];
-    const extra = ['No.', 'Last Pull', 'Last Push', 'Pending', 'Failed'];
+    final l = context.l;
+    final cols = [l.device, l.store, l.status, l.lastSeenTitle, l.appVersion, l.lastOrder];
+    final extra = [l.numberShort, l.lastPull, l.lastPush, l.pending, l.failed];
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -208,13 +251,13 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: rows.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No devices found.')))
+          ? Center(child: Padding(padding: EdgeInsets.all(32), child: Text(context.l.noDevices)))
           : LayoutBuilder(
-              builder: (_, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              builder: (_, constraints) => HScroll(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
                   child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
                       columnSpacing: 20,
                       horizontalMargin: 20,
@@ -226,13 +269,13 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
                       columns: [
                         for (var i = 0; i < 4; i++)
                           DataColumn(
-                            label: Text(cols[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+                            label: Text(cols[i].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
                             onSort: (c, a) => _sort(c),
                           ),
-                        DataColumn(label: Text(cols[4], style: const TextStyle(fontWeight: FontWeight.w600))),
-                        DataColumn(label: Text(cols[5], style: const TextStyle(fontWeight: FontWeight.w600))),
+                        DataColumn(label: Text(cols[4].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600))),
+                        DataColumn(label: Text(cols[5].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600))),
                         for (final e in extra)
-                          DataColumn(label: Text(e, style: const TextStyle(fontWeight: FontWeight.w600))),
+                          DataColumn(label: Text(e.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w600))),
                       ],
                       rows: rows.map((d) {
                         final name = (d['name'] ?? d['username'] ?? '—').toString();
@@ -241,8 +284,8 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
                             : '—';
                         return DataRow(cells: [
                           DataCell(SizedBox(width: 160, child: Text(name, overflow: TextOverflow.ellipsis))),
-                          DataCell(SizedBox(width: 140,
-                              child: Text(d['storeName']?.toString() ?? '—', overflow: TextOverflow.ellipsis))),
+                          DataCell(SizedBox(width: 190,
+                              child: Text(branchName(context, d['storeName']?.toString()), overflow: TextOverflow.ellipsis))),
                           DataCell(_OnlineBadge(online: d['online'] as bool?, offlineMinutes: (d['offlineMinutes'] as num?)?.toInt())),
                           DataCell(Text(lastSeen)),
                           DataCell(Text(d['appVersion']?.toString() ?? '—')),
@@ -293,13 +336,13 @@ class _OnlineBadge extends StatelessWidget {
     final String label;
     if (online == true) {
       color = const Color(0xFF2E7D32);
-      label = 'Online';
+      label = context.l.online;
     } else if (online == false) {
       color = const Color(0xFFC62828);
-      label = offlineMinutes != null ? 'Offline ${fmtDuration(offlineMinutes)}' : 'Offline';
+      label = offlineMinutes != null ? context.l.offlineFor(fmtDuration(offlineMinutes)) : context.l.offline;
     } else {
       color = Colors.grey;
-      label = 'Unknown';
+      label = context.l.unknown;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -352,7 +395,7 @@ class _LastOrderCell extends StatelessWidget {
               color: statusColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Text(lastOrderStatus!.toLowerCase(),
+            child: Text(orderStatusLabel(context.l, lastOrderStatus!),
                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor)),
           ),
         ],

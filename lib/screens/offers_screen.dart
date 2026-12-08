@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -27,13 +29,15 @@ class OffersScreen extends StatefulWidget {
   State<OffersScreen> createState() => _OffersScreenState();
 }
 
-const _statusFilters = <String?, String>{
-  null: 'All',
-  'ENABLED': 'Enabled',
-  'DISABLED': 'Disabled',
-  'SCHEDULED': 'Scheduled',
-  'EXPIRED': 'Expired',
-};
+const _statusFilters = <String?>[null, 'ENABLED', 'DISABLED', 'SCHEDULED', 'EXPIRED'];
+
+String _statusName(AppLocalizations l, String status) => switch (status) {
+      'ENABLED' => l.enabled,
+      'DISABLED' => l.disabled,
+      'SCHEDULED' => l.scheduled,
+      'EXPIRED' => l.expired,
+      _ => status,
+    };
 
 String _discountLabel(Map<String, dynamic> o) {
   final value = o['discountValue'];
@@ -87,7 +91,7 @@ class _OffersScreenState extends State<OffersScreen> {
       setState(() { _error = e.message; _loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = 'Could not load offers: $e'; _loading = false; });
+      setState(() { _error = context.l.offersLoadFailed('$e'); _loading = false; });
     }
   }
 
@@ -103,7 +107,7 @@ class _OffersScreenState extends State<OffersScreen> {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) showErrorDialog(context, 'Request failed: $e');
+      if (mounted) showErrorDialog(context, context.l.requestFailed('$e'));
     }
   }
 
@@ -127,11 +131,11 @@ class _OffersScreenState extends State<OffersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete offer'),
-        content: Text('Delete "${offer['name']}"? Past orders keep their discount.'),
+        title: Text(context.l.deleteOffer),
+        content: Text(context.l.deleteOfferConfirm('${offer['name']}')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.l.delete)),
         ],
       ),
     );
@@ -162,15 +166,15 @@ class _OffersScreenState extends State<OffersScreen> {
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
                   child: adaptiveRow(context,
                     children: [
-                      PageTitle('Offers'),
+                      PageTitle(context.l.navOffers),
                       const Spacer(),
-                      IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _load),
+                      PageRefresh(onPressed: _load),
                       if (canManage) ...[
                         const SizedBox(width: 8),
                         FilledButton.icon(
                           onPressed: () => _openForm(),
                           icon: const Icon(Icons.add),
-                          label: const Text('Add offer'),
+                          label: Text(context.l.addOffer),
                         ),
                       ],
                     ],
@@ -185,17 +189,20 @@ class _OffersScreenState extends State<OffersScreen> {
                     children: [
                       WahaFilterDropdown<String?>(
                         value: _status,
-                        hint: 'Select Status',
+                        hint: context.l.selectStatus,
                         items: [
-                          for (final e in _statusFilters.entries)
+                          for (final f in _statusFilters)
                             DropdownMenuItem(
-                                value: e.key, child: Text(e.key == null ? 'Select Status' : e.value)),
+                                value: f,
+                                child: Text(f == null
+                                    ? context.l.selectStatus
+                                    : _statusName(context.l, f))),
                         ],
                         onChanged: (v) { setState(() { _status = v; _page = 0; }); _load(); },
                       ),
                       WahaSearchField(
                         controller: _searchCtrl,
-                        hintText: 'Search by name',
+                        hintText: context.l.searchByName,
                         width: 260,
                         onSubmitted: () { _page = 0; _load(); },
                         onClear: () { _page = 0; _load(); },
@@ -218,6 +225,7 @@ class _OffersScreenState extends State<OffersScreen> {
 
   Widget _buildTable(ColorScheme scheme, bool canManage) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 0, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -225,29 +233,29 @@ class _OffersScreenState extends State<OffersScreen> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: _items.isEmpty
-          ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No offers found.')))
+          ? Center(child: Padding(padding: EdgeInsets.all(32), child: Text(context.l.noOffers)))
           : Column(
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, constraints) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: constraints.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                             columnSpacing: 20,
                             horizontalMargin: 20,
                             headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
-                            columns: const [
-                              DataColumn(label: Text('#ID', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Name', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Discount', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Start date', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('End date', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w600))),
+                            columns: [
+                              DataColumn(label: Text('#ID'.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.name.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.type.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.discount.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.startDate.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.endDate.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.status.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.actions.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
                             ],
                             rows: [for (final o in _items) _row(o, canManage)],
                           ),
@@ -260,7 +268,7 @@ class _OffersScreenState extends State<OffersScreen> {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      Text('${fmtCount(_total)} offers',
+                      Text(showingText(context, _page, _pageSize, _total),
                           style: TextStyle(fontSize: 12, color: scheme.outline)),
                       const Spacer(),
                       WahaPaginationBar(
@@ -280,9 +288,9 @@ class _OffersScreenState extends State<OffersScreen> {
   DataRow _row(Map<String, dynamic> o, bool canManage) {
     final enabled = o['enabled'] == true;
     return DataRow(cells: [
-      DataCell(Text('#${o['id']}')),
+      DataCell(Text('#${o['id']}', style: wahaIdStyle(context))),
       DataCell(SizedBox(width: 220, child: Text(o['name']?.toString() ?? '', overflow: TextOverflow.ellipsis))),
-      DataCell(Text(o['type'] == 'PRODUCT' ? 'Product' : 'Global')),
+      DataCell(Text(o['type'] == 'PRODUCT' ? context.l.product : context.l.global)),
       DataCell(Text(_discountLabel(o))),
       DataCell(Text(o['startDate']?.toString() ?? '—')),
       DataCell(Text(o['endDate']?.toString() ?? '—')),
@@ -292,13 +300,13 @@ class _OffersScreenState extends State<OffersScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.visibility_outlined, size: 20),
-            tooltip: 'Details',
+            tooltip: context.l.details,
             onPressed: () => _openDetail(o),
           ),
           if (canManage) ...[
             IconButton(
               icon: const Icon(Icons.edit_outlined, size: 20),
-              tooltip: 'Edit',
+              tooltip: context.l.edit,
               onPressed: () => _openForm(o),
             ),
             Switch(
@@ -308,7 +316,7 @@ class _OffersScreenState extends State<OffersScreen> {
             ),
             IconButton(
               icon: Icon(Icons.delete_outline, size: 20, color: Theme.of(context).colorScheme.error),
-              tooltip: 'Delete',
+              tooltip: context.l.delete,
               onPressed: () => _confirmDelete(o),
             ),
           ],
@@ -325,10 +333,10 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      'ENABLED' => ('Enabled', const Color(0xFF2E7D32)),
-      'DISABLED' => ('Disabled', Colors.grey),
-      'SCHEDULED' => ('Scheduled', const Color(0xFFF57C00)),
-      'EXPIRED' => ('Expired', const Color(0xFFC62828)),
+      'ENABLED' => (context.l.enabled, const Color(0xFF2E7D32)),
+      'DISABLED' => (context.l.disabled, Colors.grey),
+      'SCHEDULED' => (context.l.scheduled, const Color(0xFFF57C00)),
+      'EXPIRED' => (context.l.expired, const Color(0xFFC62828)),
       _ => (status, Colors.grey),
     };
     return Container(
@@ -381,7 +389,7 @@ class _OfferDetailDialogState extends State<_OfferDetailDialog> {
     final o = _offer;
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: Text(o?['name']?.toString() ?? 'Offer'),
+      title: Text(o?['name']?.toString() ?? context.l.offer),
       content: SizedBox(
         width: 520,
         child: o == null
@@ -390,44 +398,44 @@ class _OfferDetailDialogState extends State<_OfferDetailDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _kv('Type', o['type'] == 'PRODUCT' ? 'Product' : 'Global'),
-                    _kv('Discount', _discountLabel(o)),
-                    _kv('Dates', '${o['startDate']}  –  ${o['endDate']}'),
-                    _kv('Status', o['status']?.toString() ?? (o['enabled'] == true ? 'ENABLED' : 'DISABLED')),
-                    _kv('Total discount given', fmtMoney(o['totalDiscountGiven'])),
+                    _kv(context.l.type, o['type'] == 'PRODUCT' ? context.l.product : context.l.global),
+                    _kv(context.l.discount, _discountLabel(o)),
+                    _kv(context.l.dates, '${o['startDate']}  –  ${o['endDate']}'),
+                    _kv(context.l.status, o['status']?.toString() ?? (o['enabled'] == true ? 'ENABLED' : 'DISABLED')),
+                    _kv(context.l.totalDiscountGiven, fmtMoney(o['totalDiscountGiven'])),
                     const SizedBox(height: 12),
-                    Text('Branches', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(context.l.branches, style: const TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Text(o['storeScope'] == 'ALL'
-                        ? 'All branches'
+                        ? context.l.allBranches
                         : ((o['stores'] as List?) ?? []).map((s) => s['name']).join(', ')),
                     if (o['type'] == 'PRODUCT') ...[
                       const SizedBox(height: 12),
-                      const Text('Products', style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text(context.l.navProducts, style: TextStyle(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
                       Text(((o['products'] as List?) ?? [])
                           .map((p) => parseLocalizedName(p['name']))
                           .join(', ')),
                     ],
                     const SizedBox(height: 12),
-                    const Text('Recent applications', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text(context.l.recentApplications, style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     if (((o['recentApplications'] as List?) ?? []).isEmpty)
-                      Text('Not applied to any order yet.', style: TextStyle(color: scheme.outline))
+                      Text(context.l.notApplied, style: TextStyle(color: scheme.outline))
                     else
                       for (final a in (o['recentApplications'] as List))
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Text(
                               '${_dtFmt.format(DateTime.parse(a['createdAt'].toString()).toLocal())}   '
-                              'order ${a['orderId']}   −${fmtMoney(a['discountAmount'])}',
+                              '${context.l.orderLine('${a['orderId']}', fmtMoney(a['discountAmount']))}',
                               style: const TextStyle(fontSize: 13)),
                         ),
                   ],
                 ),
               ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.close))],
     );
   }
 
@@ -525,7 +533,7 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
 
   Future<void> _save() async {
     if (_start == null || _end == null) {
-      showErrorDialog(context, 'Start date and end date are required.');
+      showErrorDialog(context, context.l.datesRequired);
       return;
     }
     final token = context.read<AuthState>().token;
@@ -554,14 +562,14 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showErrorDialog(context, 'Request failed: $e');
+      showErrorDialog(context, context.l.requestFailed('$e'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_isEdit ? 'Edit offer' : 'Add offer'),
+      title: Text(_isEdit ? context.l.editOffer : context.l.addOffer),
       content: SizedBox(
         width: 640,
         child: _loading
@@ -571,12 +579,12 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
       actions: [
         TextButton(
             onPressed: _saving ? null : () => Navigator.pop(context, false),
-            child: const Text('Close')),
+            child: Text(context.l.close)),
         FilledButton(
             onPressed: _loading || _saving ? null : _save,
             child: _saving
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Submit')),
+                : Text(context.l.submit)),
       ],
     );
   }
@@ -590,15 +598,15 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
         _row([
           TextField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(labelText: context.l.name),
           ),
           // The type is fixed once the offer exists.
           DropdownButtonFormField<String>(
             initialValue: _type,
-            decoration: const InputDecoration(labelText: 'Type'),
-            items: const [
-              DropdownMenuItem(value: 'GLOBAL', child: Text('Global')),
-              DropdownMenuItem(value: 'PRODUCT', child: Text('Product')),
+            decoration: InputDecoration(labelText: context.l.type),
+            items: [
+              DropdownMenuItem(value: 'GLOBAL', child: Text(context.l.global)),
+              DropdownMenuItem(value: 'PRODUCT', child: Text(context.l.product)),
             ],
             onChanged: _isEdit ? null : (v) => setState(() => _type = v ?? 'GLOBAL'),
           ),
@@ -607,10 +615,10 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
         _row([
           DropdownButtonFormField<String>(
             initialValue: _mode,
-            decoration: const InputDecoration(labelText: 'Amount / Percentage'),
-            items: const [
-              DropdownMenuItem(value: 'AMOUNT', child: Text('Amount')),
-              DropdownMenuItem(value: 'PERCENTAGE', child: Text('Percentage')),
+            decoration: InputDecoration(labelText: context.l.amountOrPercentage),
+            items: [
+              DropdownMenuItem(value: 'AMOUNT', child: Text(context.l.amount)),
+              DropdownMenuItem(value: 'PERCENTAGE', child: Text(context.l.percentage)),
             ],
             onChanged: (v) => setState(() => _mode = v ?? 'AMOUNT'),
           ),
@@ -618,25 +626,25 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
             controller: _valueCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: _mode == 'PERCENTAGE' ? 'Percentage' : 'Amount',
+              labelText: _mode == 'PERCENTAGE' ? context.l.percentage : context.l.amount,
             ),
           ),
         ]),
         const SizedBox(height: 16),
         _row([
-          _dateField('Start date', _start, () => _pickDate(true)),
-          _dateField('End date', _end, () => _pickDate(false)),
+          _dateField(context.l.startDate, _start, () => _pickDate(true)),
+          _dateField(context.l.endDate, _end, () => _pickDate(false)),
         ]),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Enabled'),
+          title: Text(context.l.enabled),
           value: _enabled,
           onChanged: (v) => setState(() => _enabled = v),
         ),
         if (_type == 'PRODUCT') ...[
           const SizedBox(height: 8),
-          const Text('Products', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(context.l.navProducts, style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -653,7 +661,7 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
           ProductSearchField(
             key: ValueKey(_productFieldKey),
             width: 300,
-            hintText: 'Search product to add…',
+            hintText: context.l.searchProductToAdd,
             onSearch: (query) async {
               final token = context.read<AuthState>().token;
               if (token == null) return [];
@@ -674,10 +682,10 @@ class _OfferFormDialogState extends State<_OfferFormDialog> {
           width: 300,
           child: DropdownButtonFormField<String>(
             initialValue: _storeScope,
-            decoration: const InputDecoration(labelText: 'All / some branches'),
-            items: const [
-              DropdownMenuItem(value: 'ALL', child: Text('All branches')),
-              DropdownMenuItem(value: 'SOME', child: Text('Some branches')),
+            decoration: InputDecoration(labelText: context.l.allOrSomeBranches),
+            items: [
+              DropdownMenuItem(value: 'ALL', child: Text(context.l.allBranches)),
+              DropdownMenuItem(value: 'SOME', child: Text(context.l.someBranches)),
             ],
             onChanged: (v) => setState(() => _storeScope = v ?? 'ALL'),
           ),

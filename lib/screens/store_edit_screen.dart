@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/branch_group.dart';
 import '../models/store.dart';
 import '../router/routes.dart';
@@ -117,7 +118,7 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
     final token = context.read<AuthState>().token;
     if (token == null) return;
     final slug = _slugCtrl.text.trim();
-    if (slug.isEmpty) { setState(() => _error = 'Slug is required.'); return; }
+    if (slug.isEmpty) { setState(() => _error = context.l.slugRequired); return; }
     setState(() { _saving = true; _error = null; });
     final api = ApiClient();
     try {
@@ -182,7 +183,7 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                       const SizedBox(width: 8),
-                      Text(_isCreate ? 'New Store' : 'Edit Store',
+                      Text(_isCreate ? context.l.newStore : context.l.editStore,
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700)),
                       const Spacer(),
@@ -193,7 +194,7 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
                               ? const SizedBox(width: 18, height: 18,
                                   child: CircularProgressIndicator(strokeWidth: 2,
                                       color: Colors.white))
-                              : const Text('Save'),
+                              : Text(context.l.save),
                         ),
                     ],
                   ),
@@ -240,45 +241,44 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
                                   ),
                                   const SizedBox(height: 28),
 
-                                  Text('Display Name', style: Theme.of(context).textTheme.titleSmall),
+                                  Text(context.l.displayNameTitle, style: Theme.of(context).textTheme.titleSmall),
                                   const SizedBox(height: 8),
                                   TextField(
                                     controller: _nameArCtrl,
                                     textDirection: TextDirection.rtl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Arabic (عربي)',),
+                                    decoration: InputDecoration(
+                                        labelText: context.l.arabicNative,),
                                   ),
                                   const SizedBox(height: 10),
                                   TextField(
                                     controller: _nameEnCtrl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'English',),
+                                    decoration: InputDecoration(
+                                        labelText: context.l.english,),
                                   ),
                                   const SizedBox(height: 20),
 
-                                  Text('Store Identifier (slug)',
+                                  Text(context.l.storeIdentifier,
                                       style: Theme.of(context).textTheme.titleSmall),
                                   const SizedBox(height: 4),
                                   Text(
                                     _isCreate
-                                        ? 'URL-safe name, letters/digits/hyphens only.'
-                                        : 'Changing this may break integrations.',
+                                        ? context.l.slugHelp
+                                        : context.l.slugChangeWarn,
                                     style: TextStyle(color: scheme.outline, fontSize: 12),
                                   ),
                                   const SizedBox(height: 8),
                                   TextField(
                                     controller: _slugCtrl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Slug (e.g. main-store)',),
+                                    decoration: InputDecoration(
+                                        labelText: context.l.slugExample,),
                                   ),
                                   const SizedBox(height: 20),
 
-                                  Text('Short code',
+                                  Text(context.l.shortCode,
                                       style: Theme.of(context).textTheme.titleSmall),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Prefix of offline order references, for example WH-01-233. '
-                                    'Up to 10 letters or digits. Leave empty to use the store id.',
+                                    context.l.shortCodeHelp,
                                     style: TextStyle(color: scheme.outline, fontSize: 12),
                                   ),
                                   const SizedBox(height: 8),
@@ -292,30 +292,30 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
                                           n.copyWith(text: n.text.toUpperCase())),
                                     ],
                                     decoration: InputDecoration(
-                                      labelText: 'Short code (e.g. WH)',
+                                      labelText: context.l.shortCodeExample,
                                       counterText: '',
                                       suffixIcon: TextButton(
                                         onPressed: () => setState(
                                             () => _shortCodeCtrl.text = _suggestShortCode()),
-                                        child: const Text('Suggest'),
+                                        child: Text(context.l.suggest),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: 20),
 
                                   if (_isCreate && _branchGroups.isNotEmpty) ...[
-                                    Text('Branch Group',
+                                    Text(context.l.branchGroup,
                                         style: Theme.of(context).textTheme.titleSmall),
                                     const SizedBox(height: 4),
-                                    Text('Assign this store to a branch group (optional).',
+                                    Text(context.l.branchGroupHelp,
                                         style: TextStyle(color: scheme.outline, fontSize: 12)),
                                     const SizedBox(height: 8),
                                     DropdownButtonFormField<int?>(
                                       value: _branchGroupId,
                                       decoration: const InputDecoration(),
                                       items: [
-                                        const DropdownMenuItem<int?>(value: null,
-                                            child: Text('— No Group —')),
+                                        DropdownMenuItem<int?>(value: null,
+                                            child: Text(context.l.noGroup)),
                                         ..._branchGroups.map((g) => DropdownMenuItem<int?>(
                                             value: g.id,
                                             child: Text(g.name, overflow: TextOverflow.ellipsis))),
@@ -325,20 +325,20 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
                                     const SizedBox(height: 20),
                                   ],
 
-                                  Text('Visibility', style: Theme.of(context).textTheme.titleSmall),
+                                  Text(context.l.visibility, style: Theme.of(context).textTheme.titleSmall),
                                   const SizedBox(height: 4),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: const Text('Active'),
-                                    subtitle: const Text('Inactive stores are hidden from all queries'),
+                                    title: Text(context.l.active),
+                                    subtitle: Text(context.l.inactiveStores),
                                     value: _active,
                                     onChanged: (v) => setState(() => _active = v),
                                   ),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: const Text('Public'),
-                                    subtitle: const Text(
-                                        'Public stores appear in the customer store picker'),
+                                    title: Text(context.l.public),
+                                    subtitle: Text(
+                                        context.l.publicStores),
                                     value: _isPublic,
                                     onChanged: (v) => setState(() => _isPublic = v),
                                   ),

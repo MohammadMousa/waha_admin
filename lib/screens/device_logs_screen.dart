@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/h_scroll.dart';
+import '../l10n/l10n_ext.dart';
 import '../models/device.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -147,7 +149,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
     } catch (e) {
       tab.close();
       if (mounted) {
-        showErrorDialog(context, e is ApiException ? e.message : 'Could not open log: $e');
+        showErrorDialog(context, e is ApiException ? e.message : context.l.openLogFailed('$e'));
       }
     }
   }
@@ -170,8 +172,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
     if (token == null || rows.isEmpty || _downloading) return;
     if (!zip && rows.length > kMaxMergedLogs) {
       await showErrorDialog(context,
-          'Only ${fmtCount(kMaxMergedLogs)} logs can be merged into one text file. '
-          'Select fewer logs, or download them as a zip.');
+          context.l.mergeLimit(fmtCount(kMaxMergedLogs)));
       return;
     }
     setState(() => _downloading = true);
@@ -210,16 +211,15 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete ${fmtCount(chosen.length)} logs?'),
+        title: Text(context.l.deleteLogsQ(fmtCount(chosen.length))),
         content: Text(
-            'This permanently deletes ${fmtCount(chosen.length)} log '
-            '${chosen.length == 1 ? 'file' : 'files'} (${fmtSize(size)}). It cannot be undone.'),
+            context.l.deleteLogsBody(fmtCount(chosen.length), fmtSize(size))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(context.l.delete),
           ),
         ],
       ),
@@ -230,13 +230,13 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
       if (!mounted) return;
       if (deleted < chosen.length) {
         await showErrorDialog(context,
-            'Deleted ${fmtCount(deleted)} of ${fmtCount(chosen.length)} logs. The rest could not be deleted.');
+            context.l.deletedSomeLogs(fmtCount(deleted), fmtCount(chosen.length)));
       }
     } on ApiException catch (e) {
       if (e.statusCode == 401) { _redirectLogin(); return; }
       if (mounted) await showErrorDialog(context, e.message);
     } catch (e) {
-      if (mounted) await showErrorDialog(context, 'Delete failed: $e');
+      if (mounted) await showErrorDialog(context, context.l.deleteFailed('$e'));
     }
     if (mounted) _load();
   }
@@ -269,9 +269,9 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
         padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 0),
         child: adaptiveRow(context,
           children: [
-            PageTitle('Device logs'),
+            PageTitle(context.l.navDeviceLogs),
             if (_totalCount > 0)
-              Text('${fmtCount(_totalCount)} logs · ${fmtSize(_totalSize)}',
+              Text(context.l.logsSummary(fmtCount(_totalCount), fmtSize(_totalSize)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
             const Spacer(),
             if (_loading || _downloading)
@@ -282,7 +282,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
             if (_selected.length == 1)
               OutlinedButton.icon(
                 icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Download'),
+                label: Text(context.l.download),
                 onPressed: _downloading ? null : () => _download(_selectedRows),
               ),
             if (_selected.length > 1)
@@ -291,17 +291,17 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
                   MenuItemButton(
                     leadingIcon: const Icon(Icons.description_outlined, size: 18),
                     onPressed: () => _download(_selectedRows),
-                    child: const Text('One merged .txt'),
+                    child: Text(context.l.mergedTxt),
                   ),
                   MenuItemButton(
                     leadingIcon: const Icon(Icons.folder_zip_outlined, size: 18),
                     onPressed: () => _download(_selectedRows, zip: true),
-                    child: const Text('Zip of separate files'),
+                    child: Text(context.l.zipFiles),
                   ),
                 ],
                 builder: (_, menu, _) => OutlinedButton.icon(
                   icon: const Icon(Icons.download_outlined, size: 18),
-                  label: Text('Download ${fmtCount(_selected.length)}'),
+                  label: Text(context.l.downloadCount(fmtCount(_selected.length))),
                   onPressed: _downloading
                       ? null
                       : () => menu.isOpen ? menu.close() : menu.open(),
@@ -312,14 +312,10 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: scheme.error),
                 icon: const Icon(Icons.delete_outline, size: 18),
-                label: Text('Delete ${fmtCount(_selected.length)}'),
+                label: Text(context.l.deleteCount(fmtCount(_selected.length))),
                 onPressed: _deleteSelected,
               ),
-            IconButton(
-              icon: const Icon(Icons.refresh_outlined),
-              tooltip: 'Refresh',
-              onPressed: _loading ? null : _resetAndLoad,
-            ),
+            PageRefresh(onPressed: _loading ? null : _resetAndLoad),
           ],
         ),
       );
@@ -333,9 +329,9 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
           children: [
             WahaFilterDropdown<int?>(
               value: _deviceId,
-              hint: 'All devices',
+              hint: context.l.allDevices,
               items: [
-                const DropdownMenuItem(value: null, child: Text('All devices')),
+                DropdownMenuItem(value: null, child: Text(context.l.allDevices)),
                 ..._devices.map((d) => DropdownMenuItem(value: d.id, child: Text(d.displayName))),
               ],
               onChanged: (v) {
@@ -347,7 +343,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
               height: kWahaFilterControlHeight,
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.date_range_outlined, size: 18),
-                label: Text(_range == null ? 'Any date' : _fmtRange(_range!),
+                label: Text(_range == null ? context.l.anyDate : _fmtRange(_range!),
                     style: const TextStyle(fontSize: kWahaFilterControlFontSize)),
                 style: OutlinedButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: kWahaFilterControlRadius),
@@ -361,10 +357,10 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
                   setState(() => _range = null);
                   _resetAndLoad();
                 },
-                child: const Text('Clear date'),
+                child: Text(context.l.clearDate),
               ),
             if (_retentionDays != null)
-              Text('Logs are deleted automatically after ${fmtCount(_retentionDays)} days.',
+              Text(context.l.logsRetention(fmtCount(_retentionDays)),
                   style: TextStyle(fontSize: 12, color: scheme.outline)),
           ],
         ),
@@ -376,7 +372,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!, style: TextStyle(color: scheme.error)),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _load, child: const Text('Retry')),
+          FilledButton(onPressed: _load, child: Text(context.l.retry)),
         ]),
       );
     }
@@ -385,6 +381,7 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
     final to = ((_page + 1) * _pageSize).clamp(0, _totalCount);
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.fromLTRB(pagePad(context), 16, pagePad(context), 24),
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -397,13 +394,13 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
           if (_loading) const LinearProgressIndicator(),
           Expanded(
             child: _items.isEmpty && !_loading
-                ? Center(child: Text('No logs found', style: TextStyle(color: scheme.outline)))
+                ? Center(child: Text(context.l.noLogs, style: TextStyle(color: scheme.outline)))
                 : LayoutBuilder(
-                    builder: (_, box) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
+                    builder: (_, box) => HScroll(
+                child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: box.maxWidth),
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: DataTable(
                             showCheckboxColumn: true,
                             onSelectAll: (v) => setState(() {
@@ -416,14 +413,14 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
                             columnSpacing: 24,
                             horizontalMargin: 20,
                             headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
-                            columns: const [
-                              DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Device', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('Store', style: TextStyle(fontWeight: FontWeight.w600))),
+                            columns: [
+                              DataColumn(label: Text(context.l.date.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.device.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(context.l.store.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
                               DataColumn(
                                   numeric: true,
-                                  label: Text('Size', style: TextStyle(fontWeight: FontWeight.w600))),
-                              DataColumn(label: Text('')),
+                                  label: Text(context.l.size.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w600))),
+                              DataColumn(label: Text(''.toUpperCase())),
                             ],
                             rows: _items.map((row) {
                               final id = (row['id'] as num).toInt();
@@ -444,12 +441,12 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
                                   DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                                     TextButton.icon(
                                       icon: const Icon(Icons.open_in_new, size: 16),
-                                      label: const Text('Open'),
+                                      label: Text(context.l.open),
                                       onPressed: () => _open(row),
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.download_outlined, size: 18),
-                                      tooltip: 'Download',
+                                      tooltip: context.l.download,
                                       onPressed: _downloading ? null : () => _download([row]),
                                     ),
                                   ])),
@@ -469,8 +466,8 @@ class _DeviceLogsScreenState extends State<DeviceLogsScreen> {
               children: [
                 Text(
                   _totalCount == 0
-                      ? 'No entries'
-                      : 'Showing ${fmtCount(from)}–${fmtCount(to)} of ${fmtCount(_totalCount)} entries',
+                      ? context.l.noEntries
+                      : context.l.showingEntries(fmtCount(from), fmtCount(to), fmtCount(_totalCount)),
                   style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),

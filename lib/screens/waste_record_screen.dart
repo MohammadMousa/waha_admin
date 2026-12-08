@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
 import '../state/auth_state.dart';
@@ -171,7 +172,7 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
       final p = await _resolve(v);
       if (!mounted) return;
       if (p == null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No single product found for "$v".')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.noSingleProduct(v))));
       } else {
         _addProduct(p);
       }
@@ -215,7 +216,7 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
           : const LineSplitter().convert(utf8.decode(bytes, allowMalformed: true))
               .map(_splitCsv).where((r) => r.any((c) => c.isNotEmpty)).toList();
     } catch (_) {
-      showErrorDialog(context, 'This file could not be read.');
+      showErrorDialog(context, context.l.fileUnreadable);
       return;
     }
     if (rows.isEmpty) return;
@@ -249,22 +250,22 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
     await showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Import finished'),
-        content: Text('$added product${added == 1 ? '' : 's'} added.'
-            '${missing.isEmpty ? '' : '\n\nNot found or unclear (${missing.length}):\n${missing.take(30).join('\n')}${missing.length > 30 ? '\n…' : ''}'}'
-            '\n\nCheck the quantities, then save.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        title: Text(context.l.importFinished),
+        content: Text('${context.l.importAdded('$added')}'
+            '${missing.isEmpty ? '' : '\n\n${context.l.importMissing('${missing.length}')}\n${missing.take(30).join('\n')}${missing.length > 30 ? '\n…' : ''}'}'
+            '\n\n${context.l.importCheck}'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.ok))],
       ),
     );
   }
 
   String? _problem() {
-    if (_branchId == null) return 'Choose a branch.';
-    if (_reason == null) return 'Choose a reason.';
-    if (_lines.isEmpty) return 'Add at least one product.';
+    if (_branchId == null) return context.l.chooseBranch;
+    if (_reason == null) return context.l.chooseReason;
+    if (_lines.isEmpty) return context.l.addOneProduct;
     for (final l in _lines) {
       final q = int.tryParse(l.qty.text.trim());
-      if (q == null || q <= 0) return 'Quantity of "${l.name}" must be a whole number above 0.';
+      if (q == null || q <= 0) return context.l.qtyWhole(l.name);
     }
     return null;
   }
@@ -328,19 +329,19 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
           const AdminSidebar(currentRoute: Routes.inventoryWastes),
           Expanded(
             child: Column(children: [
-              FormPageHeader(title: 'Record waste', saving: _saving, onSave: _save, saveLabel: 'Save waste'),
+              FormPageHeader(title: context.l.recordWaste, saving: _saving, onSave: _save, saveLabel: context.l.saveWaste),
               Expanded(
                 child: FormPageBody(children: [
                   const FormSectionLabel('WASTE'),
                   const SizedBox(height: 12),
-                  _labeled('Branch', _choiceDropdown<int>(_branchId ?? -1, 'Select branch', widget.branches, (v) {
+                  _labeled(context.l.branch, _choiceDropdown<int>(_branchId ?? -1, context.l.selectBranchLower, widget.branches, (v) {
                     setState(() => _branchId = v == -1 ? null : v);
                     _reloadAllStock();
                   }, allowNone: false)),
-                  _labeled('Reason', _choiceDropdown<String>(_reason ?? '', 'Select reason', widget.reasons,
+                  _labeled(context.l.reason, _choiceDropdown<String>(_reason ?? '', context.l.selectReason, widget.reasons,
                       (v) => setState(() => _reason = (v == null || v.isEmpty) ? null : v))),
                   _labeled(
-                    'Date',
+                    context.l.date,
                     InkWell(
                       onTap: _pickDate,
                       borderRadius: kWahaFilterControlRadius,
@@ -350,10 +351,10 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
                       ),
                     ),
                   ),
-                  _labeled('Employee (optional)',
-                      _choiceDropdown<int>(_employeeId ?? -1, 'No employee', widget.employees,
+                  _labeled(context.l.employeeOptional,
+                      _choiceDropdown<int>(_employeeId ?? -1, context.l.noEmployee, widget.employees,
                           (v) => setState(() => _employeeId = v == -1 ? null : v), allowNone: false)),
-                  _labeled('Notes (optional)',
+                  _labeled(context.l.notesOptional,
                       TextField(controller: _notes, maxLines: 2, maxLength: 500)),
                   const SizedBox(height: 8),
                   const FormSectionLabel('PRODUCTS'),
@@ -364,9 +365,9 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
                         controller: _scanCtrl,
                         focusNode: _scanFocus,
                         onSubmitted: _scan,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixIcon: Icon(Icons.qr_code_scanner, size: 20),
-                          hintText: 'Scan a barcode (or type it) and press Enter',
+                          hintText: context.l.scanHint,
                         ),
                       ),
                     ),
@@ -375,14 +376,14 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
                       icon: _importing
                           ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.upload_file_outlined, size: 18),
-                      label: const Text('Import list'),
+                      label: Text(context.l.importList),
                       onPressed: _importing ? null : _importFile,
                     ),
                   ]),
                   const SizedBox(height: 10),
                   ProductSearchField(
                     key: ValueKey(_searchKey),
-                    hintText: 'Or search by name…',
+                    hintText: context.l.searchByNameOr,
                     width: 360,
                     onSearch: (q) async {
                       final t = context.read<AuthState>().token;
@@ -393,7 +394,7 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (_lines.isEmpty)
-                    Text('No products yet.', style: TextStyle(color: scheme.onSurfaceVariant))
+                    Text(context.l.noProductsYet, style: TextStyle(color: scheme.onSurfaceVariant))
                   else
                     for (final l in _lines) _lineRow(l, scheme),
                 ]),
@@ -426,8 +427,8 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
             if (_branchId != null && stock != null)
               Text(
                 over
-                    ? 'Only ${fmtCount(stock)} in stock — the stock will go below zero.'
-                    : 'In stock: ${fmtCount(stock)}',
+                    ? context.l.onlyInStock(fmtCount(stock))
+                    : context.l.inStock(fmtCount(stock)),
                 style: TextStyle(fontSize: 12, color: over ? Colors.orange.shade800 : scheme.onSurfaceVariant),
               ),
           ]),
@@ -438,13 +439,13 @@ class _WasteRecordScreenState extends State<WasteRecordScreen> {
             controller: l.qty,
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
-            decoration: const InputDecoration(isDense: true, hintText: 'Qty'),
+            decoration: InputDecoration(isDense: true, hintText: context.l.qty),
             onChanged: (_) => setState(() {}),
           ),
         ),
         IconButton(
           icon: const Icon(Icons.close, size: 18),
-          tooltip: 'Remove',
+          tooltip: context.l.remove,
           onPressed: () => setState(() { _lines.remove(l); l.qty.dispose(); }),
         ),
       ]),

@@ -1,6 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import 'chart_style.dart';
+import '../l10n/l10n_ext.dart';
 import '../utils/chart_ticks.dart';
 
 class OrdersChart extends StatelessWidget {
@@ -10,7 +12,7 @@ class OrdersChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (series.isEmpty) return const Center(child: Text('No data'));
+    if (series.isEmpty) return Center(child: Text(context.l.noData));
 
     final spots = series.asMap().entries.map((e) {
       final v = (e.value['value'] as num?)?.toDouble() ?? 0;
@@ -33,7 +35,7 @@ class OrdersChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => scheme.inverseSurface,
-            getTooltipItems: (spots) => spots.map((s) => LineTooltipItem(
+            getTooltipItems: (spots) => spots.map((s) => isJoint(s, series.length) ? null : LineTooltipItem(
               s.y.toStringAsFixed(0),
               TextStyle(color: scheme.onInverseSurface, fontWeight: FontWeight.w600, fontSize: 12),
             )).toList(),
@@ -56,7 +58,7 @@ class OrdersChart extends StatelessWidget {
               interval: ticks.step,
               getTitlesWidget: (v, _) => Text(
                 v.toStringAsFixed(0),
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                style: axisStyle(context),
               ),
             ),
           ),
@@ -72,7 +74,7 @@ class OrdersChart extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(label,
-                      style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      style: axisStyle(context)),
                 );
               },
             ),
@@ -82,19 +84,8 @@ class OrdersChart extends StatelessWidget {
         ),
         borderData: FlBorderData(show: false),
         lineBarsData: [
-          LineChartBarData(
-            spots: spots,
-            isCurved: true,
-            curveSmoothness: 0.15,
-            preventCurveOverShooting: true,
-            color: scheme.primary,
-            barWidth: 2.5,
-            dotData: const FlDotData(show: false),
-            belowBarData: BarAreaData(
-              show: true,
-              color: scheme.primary.withValues(alpha: 0.1),
-            ),
-          ),
+          // The last step ends in today, which is not over: drawn dashed.
+          ...todayDashed(spots, scheme.primary),
         ],
       ),
     );

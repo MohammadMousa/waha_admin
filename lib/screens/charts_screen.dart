@@ -2,6 +2,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/chart_style.dart';
+import '../utils/localized_name.dart';
+import '../l10n/l10n_ext.dart';
 import '../theme/brand.dart';
 import '../router/routes.dart';
 import '../services/api_client.dart';
@@ -71,17 +74,20 @@ class _ChartsScreenState extends State<ChartsScreen> {
   static const _monthlyEps  = ['revenue-by-months', 'orders-by-months'];
   static const _entityEps   = ['revenue-by-products', 'revenue-by-categories', 'revenue-by-branches'];
 
-  static const _epLabels = {
-    'revenue-by-hours':      'Revenue by Hour',
-    'orders-by-hours':       'Orders by Hour',
-    'revenue-by-days':       'Revenue by Day',
-    'orders-by-days':        'Orders by Day',
-    'revenue-by-months':     'Revenue by Month',
-    'orders-by-months':      'Orders by Month',
-    'revenue-by-products':   'By Products',
-    'revenue-by-categories': 'By Categories',
-    'revenue-by-branches':   'By Branches',
-  };
+  Map<String, String> get _epLabels {
+    final l = context.l;
+    return {
+      'revenue-by-hours': l.chartRevenueHour,
+      'orders-by-hours': l.chartOrdersHour,
+      'revenue-by-days': l.chartRevenueDay,
+      'orders-by-days': l.chartOrdersDay,
+      'revenue-by-months': l.chartRevenueMonth,
+      'orders-by-months': l.chartOrdersMonth,
+      'revenue-by-products': l.chartByProducts,
+      'revenue-by-categories': l.chartByCategories,
+      'revenue-by-branches': l.chartByBranches,
+    };
+  }
 
   @override
   void initState() {
@@ -146,7 +152,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
     final picked = await showWahaDateRangePicker(context, initial: g.range);
     if (picked == null || !mounted) return;
     if (maxDays > 0 && picked.end.difference(picked.start).inDays > maxDays) {
-      showErrorDialog(context, 'Range cannot exceed $maxDays days for this group');
+      showErrorDialog(context, context.l.rangeTooLong('$maxDays'));
       return;
     }
     setState(() => g.range = picked);
@@ -168,7 +174,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 16),
-                  child: PageTitle('Charts'),
+                  child: PageTitle(context.l.navCharts),
                 ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -176,8 +182,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
                     child: Column(
                       children: [
                         _GroupSection(
-                          title: 'Hourly Reports',
-                          subtitle: 'Max 24 hours — pick a single day',
+                          title: context.l.hourlyReports,
+                          subtitle: context.l.hourlyHint,
                           group: _hourly,
                           visOptions: const [_Vis.line, _Vis.bar],
                           endpoints: _hourlyEps,
@@ -192,8 +198,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
                         ),
                         const SizedBox(height: 20),
                         _GroupSection(
-                          title: 'Daily Reports',
-                          subtitle: 'Max 2 months',
+                          title: context.l.dailyReports,
+                          subtitle: context.l.dailyHint,
                           group: _daily,
                           visOptions: const [_Vis.line, _Vis.bar],
                           endpoints: _dailyEps,
@@ -208,8 +214,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
                         ),
                         const SizedBox(height: 20),
                         _GroupSection(
-                          title: 'Monthly Reports',
-                          subtitle: 'Max 24 months',
+                          title: context.l.monthlyReports,
+                          subtitle: context.l.monthlyHint,
                           group: _monthly,
                           visOptions: const [_Vis.line, _Vis.bar],
                           endpoints: _monthlyEps,
@@ -224,8 +230,8 @@ class _ChartsScreenState extends State<ChartsScreen> {
                         ),
                         const SizedBox(height: 20),
                         _GroupSection(
-                          title: 'Performance Reports',
-                          subtitle: 'Revenue by products, categories, and branches',
+                          title: context.l.performanceReports,
+                          subtitle: context.l.performanceHint,
                           group: _entity,
                           visOptions: const [_Vis.bar, _Vis.pie],
                           endpoints: _entityEps,
@@ -366,7 +372,7 @@ class _GroupSection extends StatelessWidget {
                             ? const SizedBox(width: 16, height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2))
                             : Icon(Icons.refresh_outlined, color: scheme.primary),
-                        tooltip: 'Refresh all generated',
+                        tooltip: context.l.refreshGenerated,
                         onPressed: anyLoading ? null : onRefreshAll,
                         visualDensity: VisualDensity.compact,
                       ),
@@ -378,7 +384,7 @@ class _GroupSection extends StatelessWidget {
                         duration: const Duration(milliseconds: 200),
                         child: Icon(Icons.expand_more_rounded, color: scheme.outline),
                       ),
-                      tooltip: collapsed ? 'Expand' : 'Collapse',
+                      tooltip: collapsed ? context.l.expand : context.l.collapse,
                       onPressed: onToggleCollapse,
                       visualDensity: VisualDensity.compact,
                     ),
@@ -389,7 +395,7 @@ class _GroupSection extends StatelessWidget {
                   // Layout controls row
                   Row(
                     children: [
-                      Text('Columns:', style: TextStyle(fontSize: 11, color: scheme.outline)),
+                      Text(context.l.columnsLabel, style: TextStyle(fontSize: 11, color: scheme.outline)),
                       const SizedBox(width: 6),
                       ...[1, 2, 3].map((c) => _SmallToggleBtn(
                             label: '$c',
@@ -397,7 +403,7 @@ class _GroupSection extends StatelessWidget {
                             onTap: () => onColsChange(c),
                           )),
                       const SizedBox(width: 16),
-                      Text('Height:', style: TextStyle(fontSize: 11, color: scheme.outline)),
+                      Text(context.l.heightLabel, style: TextStyle(fontSize: 11, color: scheme.outline)),
                       const SizedBox(width: 6),
                       ...const [
                         (1.0, 'x'),
@@ -530,8 +536,6 @@ class _VisCard extends StatelessWidget {
   final VoidCallback onTap;
   const _VisCard({required this.vis, required this.selected, required this.onTap});
 
-  static const _labels = {_Vis.line: 'Line', _Vis.bar: 'Bar', _Vis.pie: 'Pie'};
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -565,7 +569,12 @@ class _VisCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(_labels[vis] ?? '',
+            Text(
+                switch (vis) {
+                  _Vis.line => context.l.chartLine,
+                  _Vis.bar => context.l.chartBar,
+                  _Vis.pie => context.l.chartPie,
+                },
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 10,
@@ -793,7 +802,7 @@ class _ChartPanel extends StatelessWidget {
       );
     }
     if (epState.data.isEmpty) {
-      return Center(child: Text('No data', style: TextStyle(color: scheme.outline)));
+      return Center(child: Text(context.l.noData, style: TextStyle(color: scheme.outline)));
     }
     return vis == _Vis.pie
         ? _PieChart(data: epState.data)
@@ -823,7 +832,7 @@ class _ChartPanel extends StatelessWidget {
               if (epState.generated)
                 IconButton(
                   icon: Icon(Icons.fullscreen_outlined, size: 18, color: scheme.outline),
-                  tooltip: 'Fullscreen',
+                  tooltip: context.l.fullscreen,
                   onPressed: () => _openFullscreen(context),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -838,7 +847,7 @@ class _ChartPanel extends StatelessWidget {
               child: Center(
                 child: FilledButton.tonalIcon(
                   icon: const Icon(Icons.bar_chart_outlined, size: 18),
-                  label: const Text('Generate'),
+                  label: Text(context.l.generate),
                   onPressed: onGenerate,
                 ),
               ),
@@ -930,8 +939,11 @@ class _SeriesChart extends StatelessWidget {
     }
     // YYYY-MM → MonYY
     if (s.length == 7 && s[4] == '-') {
-      const m = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      const en = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
                       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const ar = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+                      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      final m = uiLanguage == 'ar' ? ar : en;
       final idx = int.tryParse(s.substring(5)) ?? 0;
       return "${m[idx]}'${s.substring(2, 4)}";
     }
@@ -963,7 +975,7 @@ class _SeriesChart extends StatelessWidget {
                 ? '${(v / 1000).toStringAsFixed(1)}k'
                 : v.toStringAsFixed(0);
             return Text(label,
-                style: const TextStyle(fontSize: 9, color: Colors.grey));
+                style: axisStyle(context));
           },
         ),
       ),
@@ -979,7 +991,7 @@ class _SeriesChart extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(lbl,
-                  style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                  style: axisStyle(context)),
             );
           },
         ),

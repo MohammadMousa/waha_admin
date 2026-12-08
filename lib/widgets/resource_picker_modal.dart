@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../config/app_config.dart';
 import '../models/resource.dart';
 import '../services/api_client.dart';
@@ -90,7 +91,7 @@ Future<PickedResource?> showImageSourcePicker(
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              child: Text('Add image',
+              child: Text(context.l.addImage,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
                       color: scheme.onSurface)),
             ),
@@ -100,17 +101,17 @@ Future<PickedResource?> showImageSourcePicker(
               children: [
                 _SourceOption(
                   icon: Icons.camera_alt_outlined,
-                  label: 'Camera',
+                  label: context.l.camera,
                   onTap: () => Navigator.pop(ctx, _ImgSource.camera),
                 ),
                 _SourceOption(
                   icon: Icons.photo_library_outlined,
-                  label: 'Gallery',
+                  label: context.l.gallery,
                   onTap: () => Navigator.pop(ctx, _ImgSource.gallery),
                 ),
                 _SourceOption(
                   icon: Icons.folder_outlined,
-                  label: 'Files Manager',
+                  label: context.l.navFilesManager,
                   onTap: () => Navigator.pop(ctx, _ImgSource.files),
                 ),
               ],
@@ -171,7 +172,7 @@ Future<PickedResource?> showImageSourcePicker(
       await _setRememberedDir(entityType, null);
     } catch (e) {
       if (context.mounted) {
-        showErrorDialog(context, 'Upload failed: $e');
+        showErrorDialog(context, context.l.uploadFailed('$e'));
       }
       return null;
     }
@@ -195,7 +196,7 @@ Future<PickedResource?> showImageSourcePicker(
 /// rename the file before it's uploaded — "old normal behaviour" (human
 /// lead, 2026-09-14) restored for Camera/Gallery picks, which previously
 /// auto-uploaded straight to a hardcoded `res` directory with no say in it.
-/// Checking "Remember my choice" skips this dialog on future picks for the
+/// Checking context.l.rememberChoice skips this dialog on future picks for the
 /// same entityType (see _getRememberedDir/_setRememberedDir above).
 Future<PickedResource?> _showUploadDestinationDialog(
   BuildContext context, {
@@ -213,7 +214,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
     dirs = await api.getDirectories(apiScope, token);
   } catch (e) {
     if (context.mounted) {
-      showErrorDialog(context, 'Could not load directories: $e');
+      showErrorDialog(context, context.l.loadDirsFailed('$e'));
     }
     return null;
   }
@@ -239,7 +240,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
       builder: (ctx, setSt) => PopScope(
         canPop: !uploading,
         child: AlertDialog(
-          title: const Text('Save image'),
+          title: Text(context.l.saveImage),
           content: SizedBox(
             width: 340,
             child: Column(
@@ -253,7 +254,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text('Destination directory',
+                Text(context.l.destinationDirectory,
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Row(
@@ -265,7 +266,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
                         isExpanded: true,
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: dirs.isEmpty ? 'No directories yet' : null,
+                          hintText: dirs.isEmpty ? context.l.noDirectories : null,
                         ),
                         items: dirs
                             .map((d) => DropdownMenuItem(value: d.name, child: Text(d.name)))
@@ -277,7 +278,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
                     ),
                     const SizedBox(width: 8),
                     IconButton.filledTonal(
-                      tooltip: showNewDirField ? 'Cancel new directory' : 'New directory',
+                      tooltip: showNewDirField ? context.l.cancelNewDirectory : context.l.newDirectoryLower,
                       icon: Icon(showNewDirField ? Icons.close : Icons.add),
                       onPressed:
                           uploading ? null : () => setSt(() => showNewDirField = !showNewDirField),
@@ -290,16 +291,16 @@ Future<PickedResource?> _showUploadDestinationDialog(
                     controller: newDirCtrl,
                     enabled: !uploading,
                     autofocus: true,
-                    decoration: const InputDecoration(
-                        labelText: 'New directory name', isDense: true),
+                    decoration: InputDecoration(
+                        labelText: context.l.newDirectoryName, isDense: true),
                   ),
                 ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: nameCtrl,
                   enabled: !uploading,
-                  decoration: const InputDecoration(
-                      labelText: 'Image name', isDense: true),
+                  decoration: InputDecoration(
+                      labelText: context.l.imageName, isDense: true),
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -307,7 +308,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
                   dense: true,
                   value: remember,
                   onChanged: uploading ? null : (v) => setSt(() => remember = v ?? false),
-                  title: const Text('Remember my choice', style: TextStyle(fontSize: 13)),
+                  title: Text(context.l.rememberChoice, style: TextStyle(fontSize: 13)),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 4),
@@ -323,13 +324,13 @@ Future<PickedResource?> _showUploadDestinationDialog(
           actions: uploading
               ? null
               : [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l.cancel)),
                   FilledButton(
                     onPressed: () async {
                       final usingNewDir = showNewDirField && newDirCtrl.text.trim().isNotEmpty;
                       final dirName = usingNewDir ? newDirCtrl.text.trim() : (selectedDir ?? '');
                       if (dirName.isEmpty) {
-                        setSt(() => error = 'Select or create a directory');
+                        setSt(() => error = context.l.selectOrCreateDir);
                         return;
                       }
                       final finalName =
@@ -362,7 +363,7 @@ Future<PickedResource?> _showUploadDestinationDialog(
                         });
                       }
                     },
-                    child: const Text('Save'),
+                    child: Text(context.l.save),
                   ),
                 ],
         ),
@@ -547,22 +548,22 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
         builder: (ctx, setSt) => PopScope(
           canPop: !uploading,
           child: AlertDialog(
-            title: const Text('Upload file'),
+            title: Text(context.l.uploadFile),
             content: SizedBox(
               width: 320,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('To: ${dir.name}',
+                  Text(context.l.uploadTo(dir.name),
                       style: TextStyle(fontSize: 13,
                           color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 14),
                   TextField(
                     controller: nameCtrl,
                     enabled: !uploading,
-                    decoration: const InputDecoration(
-                        labelText: 'Filename'),
+                    decoration: InputDecoration(
+                        labelText: context.l.fileName),
                     autofocus: true,
                   ),
                   if (uploadError != null) ...[
@@ -581,7 +582,7 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                 ? null
                 : [
                     TextButton(onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel')),
+                        child: Text(context.l.cancel)),
                     FilledButton(
                       onPressed: () async {
                         setSt(() { uploading = true; uploadError = null; });
@@ -597,7 +598,7 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                           setSt(() { uploading = false; uploadError = e.toString(); });
                         }
                       },
-                      child: const Text('Upload'),
+                      child: Text(context.l.upload),
                     ),
                   ],
           ),
@@ -623,13 +624,13 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                 children: [
                   Icon(Icons.folder_open_outlined, color: scheme.primary, size: 20),
                   const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text('Select Resource',
+                  Expanded(
+                    child: Text(context.l.selectResource,
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   ),
                   IconButton(
                     icon: const Icon(Icons.upload_file_outlined),
-                    tooltip: _selectedDir == null ? 'Select a directory first' : 'Upload file',
+                    tooltip: _selectedDir == null ? context.l.selectDirFirst : context.l.uploadFile,
                     onPressed: _loadingDirs || _selectedDir == null ? null : _uploadFile,
                   ),
                   IconButton(
@@ -672,7 +673,7 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                               child: _loadingAssets
                                   ? const Center(child: CircularProgressIndicator())
                                   : _assets == null || _assets!.isEmpty
-                                      ? Center(child: Text('No assets',
+                                      ? Center(child: Text(context.l.noAssets,
                                           style: TextStyle(color: scheme.outline)))
                                       : Builder(builder: (ctx) {
                                           final visible = widget.imagesOnly
@@ -681,8 +682,8 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                                           if (visible.isEmpty) {
                                             return Center(child: Text(
                                                 widget.imagesOnly
-                                                    ? 'No images in this directory'
-                                                    : 'No assets',
+                                                    ? context.l.noImagesInDir
+                                                    : context.l.noAssets,
                                                 style: TextStyle(color: scheme.outline)));
                                           }
                                           return GridView.builder(
@@ -714,7 +715,7 @@ class _ResourcePickerModalState extends State<ResourcePickerModal> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(null),
-                  child: const Text('Cancel'),
+                  child: Text(context.l.cancel),
                 ),
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../models/account_user.dart';
 import '../models/organization.dart';
 import '../models/role.dart';
@@ -110,7 +111,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     final file = res?.files.single;
     if (file == null || file.bytes == null || !mounted) return;
     if (file.size > 5 * 1024 * 1024) {
-      showErrorDialog(context, 'The picture is too large (5 MB at most).');
+      showErrorDialog(context, context.l.pictureTooLarge);
       return;
     }
     if (_isCreate) {
@@ -194,11 +195,11 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
   Future<void> _save() async {
     final username = _username.text.trim();
     if (username.isEmpty) {
-      setState(() => _error = 'Username is required.');
+      setState(() => _error = context.l.usernameRequired);
       return;
     }
     if (_isCreate && _password.text.trim().isEmpty) {
-      setState(() => _error = 'Password is required for new accounts.');
+      setState(() => _error = context.l.passwordRequiredNew);
       return;
     }
     // An existing account's organization can't be changed, so only a new
@@ -206,7 +207,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     if (_isCreate && _role == 'ORGANIZATION_OWNER' && _selectedOrgId == null) {
       setState(
         () => _error =
-            'An organization is required for Organization Owner accounts.',
+            context.l.orgRequiredOwner,
       );
       return;
     }
@@ -218,7 +219,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
     if (token == null) {
       setState(() {
         _saving = false;
-        _error = 'Not logged in.';
+        _error = context.l.notLoggedIn;
       });
       return;
     }
@@ -241,7 +242,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
             'organizationId': _selectedOrgId,
         }, token: token);
         if (_pendingRoles.isNotEmpty) {
-          final problem = await givePendingRoles('users', newId, _pendingRoles, token);
+          final problem = await givePendingRoles('users', newId, _pendingRoles, token, context.l);
           if (problem != null && mounted) await showErrorDialog(context, problem);
         }
         if (_hasProfile) {
@@ -255,7 +256,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
           } on ApiException catch (e) {
             if (mounted) {
               await showErrorDialog(context,
-                  'The account was created, but its personal details were not saved: ${e.message}');
+                  context.l.detailsNotSaved(e.message));
             }
           }
         }
@@ -315,7 +316,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
             child: Column(
               children: [
                 FormPageHeader(
-                  title: _isCreate ? 'New Account' : 'Edit Account',
+                  title: _isCreate ? context.l.newAccount : context.l.editAccount,
                   showSave: !_loadingOrgs,
                   saving: _saving,
                   onSave: _save,
@@ -336,14 +337,14 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                   ),
                                   const SizedBox(height: 24),
                                   ],
-                                  FormSectionLabel('Credentials'),
+                                  FormSectionLabel(context.l.credentials),
                                   const SizedBox(height: 8),
                                   TextField(
                                     controller: _username,
                                     enabled: _isCreate,
                                     autocorrect: false,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Username *',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.usernameStar,
                                       prefixIcon: Icon(Icons.person_outline),
                                     ),
                                   ),
@@ -353,8 +354,8 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                     obscureText: _obscurePass,
                                     decoration: InputDecoration(
                                       labelText: _isCreate
-                                          ? 'Password *'
-                                          : 'New password (leave blank to keep)',
+                                          ? context.l.passwordStar
+                                          : context.l.newPasswordKeep,
                                       prefixIcon: const Icon(
                                         Icons.key_outlined,
                                       ),
@@ -373,31 +374,31 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                   const SizedBox(height: 20),
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: const Text('Enabled'),
+                                    title: Text(context.l.enabled),
                                     subtitle: Text(
                                       _enabled
-                                          ? 'Account can log in'
-                                          : 'Account is disabled',
+                                          ? context.l.accountCanLogin
+                                          : context.l.accountDisabled,
                                     ),
                                     value: _enabled,
                                     onChanged: (v) =>
                                         setState(() => _enabled = v),
                                   ),
                                   const Divider(height: 32),
-                                  FormSectionLabel('Account level & Organization'),
+                                  FormSectionLabel(context.l.accountLevelOrg),
                                   const SizedBox(height: 12),
                                   if (!_roleListMode || _hasBuiltInTopRole)
                                   DropdownButtonFormField<String?>(
                                     value: roles.contains(_role) ? _role : null,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Account level',
+                                    decoration: InputDecoration(
+                                      labelText: context.l.accountLevel,
                                       prefixIcon: Icon(Icons.badge_outlined),
                                     ),
                                     items: [
                                       if (canPickNoRole)
-                                        const DropdownMenuItem<String?>(
+                                        DropdownMenuItem<String?>(
                                           value: null,
-                                          child: Text('None'),
+                                          child: Text(context.l.none),
                                         ),
                                       ...roles.map(
                                         (r) => DropdownMenuItem<String?>(
@@ -416,12 +417,12 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                     value: _selectedOrgId,
                                     decoration: InputDecoration(
                                       labelText: _role == 'ORGANIZATION_OWNER'
-                                          ? 'Organization *'
-                                          : 'Organization',
+                                          ? context.l.organizationStar
+                                          : context.l.organization,
                                       helperText: _role == 'SUPER_ADMIN'
-                                          ? 'System-wide account — no organization'
+                                          ? context.l.systemWide
                                           : (!_isCreate
-                                              ? 'The organization of an existing account cannot be changed'
+                                              ? context.l.orgFixed
                                               : null),
                                       prefixIcon: const Icon(Icons.apartment_outlined),
                                     ),
@@ -429,8 +430,8 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                       DropdownMenuItem<int?>(
                                         value: null,
                                         child: Text(_isCreate
-                                            ? 'Select organization'
-                                            : 'Current organization'),
+                                            ? context.l.selectOrganization
+                                            : context.l.currentOrganization),
                                       ),
                                       ...(_organizations ?? []).map(
                                         (o) => DropdownMenuItem<int?>(
@@ -445,7 +446,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                   ),
                                   if (_roleListMode || (_isCreate && _canAssignRoles)) ...[
                                     const SizedBox(height: 16),
-                                    FormSectionLabel('Additional roles'),
+                                    FormSectionLabel(context.l.additionalRoles),
                                     const SizedBox(height: 8),
                                     PersonRolesSection(
                                       kind: 'users',
@@ -454,35 +455,35 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
                                       canAdd: !_isCreate ||
                                           !context.read<AuthState>().isSuperAdmin ||
                                           _selectedOrgId != null,
-                                      disabledHint: 'Choose the organization first.',
-                                      note: 'Added on top of the account level. Permissions add up across all roles.',
+                                      disabledHint: context.l.chooseOrgFirst,
+                                      note: context.l.rolesAddUp,
                                     ),
                                   ],
                                   const Divider(height: 32),
-                                  FormSectionLabel('Personal Info'),
+                                  FormSectionLabel(context.l.personalInfo),
                                   const SizedBox(height: 12),
                                   if (_hasProfile) ...[
                                     PersonalDetailsFields(controller: _pd),
                                   ] else ...[
                                     TextField(
                                       controller: _firstName,
-                                      decoration: const InputDecoration(
-                                        labelText: 'First name',
+                                      decoration: InputDecoration(
+                                        labelText: context.l.firstName,
                                       ),
                                     ),
                                     const SizedBox(height: 12),
                                     TextField(
                                       controller: _lastName,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Last name',
+                                      decoration: InputDecoration(
+                                        labelText: context.l.lastName,
                                       ),
                                     ),
                                     const SizedBox(height: 12),
                                     TextField(
                                       controller: _phone,
                                       keyboardType: TextInputType.phone,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Phone',
+                                      decoration: InputDecoration(
+                                        labelText: context.l.phone,
                                         prefixIcon: Icon(Icons.phone_outlined),
                                       ),
                                     ),

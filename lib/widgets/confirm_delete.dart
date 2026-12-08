@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_ext.dart';
 import '../services/api_client.dart';
 import 'error_dialog.dart';
 
@@ -18,11 +19,11 @@ Future<bool> confirmAndDelete(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l.cancel)),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
+          child: Text(context.l.delete),
         ),
       ],
     ),
@@ -32,7 +33,7 @@ Future<bool> confirmAndDelete(
     await action();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Deleted'), duration: Duration(seconds: 2)),
+        SnackBar(content: Text(context.l.deleted), duration: Duration(seconds: 2)),
       );
     }
     return true;
@@ -40,7 +41,7 @@ Future<bool> confirmAndDelete(
     if (context.mounted) await showErrorDialog(context, e.message);
     return false;
   } catch (e) {
-    if (context.mounted) await showErrorDialog(context, 'Delete failed: $e');
+    if (context.mounted) await showErrorDialog(context, context.l.deleteFailed('$e'));
     return false;
   }
 }
