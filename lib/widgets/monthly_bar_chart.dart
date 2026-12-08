@@ -39,7 +39,11 @@ class MonthlyBarChart extends StatelessWidget {
       return v.toStringAsFixed(0);
     }
 
-    return BarChart(
+    return LayoutBuilder(builder: (context, box) {
+      // Width one month gets, beside the 52 pixels of the value axis.
+      final slot = (box.maxWidth - 52) / series.length;
+      final step = narrow ? (34 / slot).ceil().clamp(1, series.length) : 1;
+      return BarChart(
       BarChartData(
         maxY: ticks.maxY,
         // Values are always shown above the bars, so no hover is needed.
@@ -91,7 +95,7 @@ class MonthlyBarChart extends StatelessWidget {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 32, // more space between bars and labels
+              reservedSize: narrow ? 40 : 32, // room under the bars for the labels
               getTitlesWidget: (v, _) {
                 final i = v.toInt();
                 if (i < 0 || i >= series.length) return const SizedBox.shrink();
@@ -99,20 +103,21 @@ class MonthlyBarChart extends StatelessWidget {
                 if (i == partial && !narrow) {
                   label = context.l.toDate(label.split(' ').first);
                 }
-                // Phones: "Jun 2026" becomes "Jun 26" and long ranges show
-                // only some months, so the labels never overlap.
+                // Phones: "Jun" over "26", and long ranges show only some
+                // months, so the labels never overlap.
                 if (narrow) {
-                  final step = (series.length / 6).ceil();
-                  if (i % (step < 1 ? 1 : step) != 0) return const SizedBox.shrink();
+                  // Counted from the latest month, which is always labelled.
+                  if ((series.length - 1 - i) % step != 0) return const SizedBox.shrink();
                   final parts = label.split(' ');
                   if (parts.length == 2 && parts[1].length == 4) {
-                    label = '${parts[0]} ${parts[1].substring(2)}';
+                    label = '${parts[0]}\n${parts[1].substring(2)}';
                   }
                 }
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(label,
-                      style: axisStyle(context)),
+                      textAlign: TextAlign.center,
+                      style: axisStyle(context).copyWith(height: 1.1)),
                 );
               },
             ),
@@ -131,7 +136,8 @@ class MonthlyBarChart extends StatelessWidget {
           final isPartial = e.key == partial;
           return BarChartGroupData(
             x: e.key,
-            showingTooltipIndicators: v > 0 ? [0] : const [],
+            showingTooltipIndicators:
+                v > 0 && (series.length - 1 - e.key) % step == 0 ? [0] : const [],
             barRods: [
               BarChartRodData(
                 toY: v,
@@ -139,7 +145,7 @@ class MonthlyBarChart extends StatelessWidget {
                 borderSide: isPartial
                     ? const BorderSide(color: AppColors.primary, width: 1)
                     : BorderSide.none,
-                width: 22,
+                width: (slot * 0.7).clamp(3.0, 22.0),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
               ),
             ],
@@ -147,5 +153,6 @@ class MonthlyBarChart extends StatelessWidget {
         }).toList(),
       ),
     );
+    });
   }
 }

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../widgets/table_text.dart';
 import '../utils/payment_labels.dart';
 import '../widgets/h_scroll.dart';
 import '../widgets/follows_branch.dart';
@@ -471,25 +472,8 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              PageTitle(context.l.navOrders),
-              const Spacer(),
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: SizedBox(width: 16, height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
-                ),
-              IconButton(
-                icon: const Icon(Icons.view_column_outlined),
-                tooltip: context.l.columns,
-                onPressed: _chooseColumns,
-              ),
-              PageRefresh(onPressed: _load),
-            ],
-          ),
-          const SizedBox(height: 4),
+          PageTitle(context.l.navOrders),
+          PageRefresh(onPressed: _load),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -515,6 +499,17 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                     foregroundColor: scheme.error,
                     side: BorderSide(color: scheme.error),
                   ),
+                ),
+              IconButton(
+                icon: const Icon(Icons.view_column_outlined),
+                tooltip: context.l.columns,
+                onPressed: _chooseColumns,
+              ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(width: 16, height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
                 ),
             ],
           ),
@@ -858,7 +853,7 @@ th,td{border:1px solid #ccc;padding:4px 8px}th{background:#f0f0f0}</style></head
                             ],
                           ]);
                         case 'branch':
-                          return Tooltip(message: _parseBranchName(row), child: SizedBox(width: 185, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis)));
+                          return tableText(context, _parseBranchName(row), width: 185, narrow: 100);
                         case 'kiosk':
                           return SizedBox(width: 100, child: Text('${row['kiosk'] ?? ''}', overflow: TextOverflow.ellipsis));
                         case 'payref':

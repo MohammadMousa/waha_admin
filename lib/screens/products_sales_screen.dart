@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/table_text.dart';
 import '../widgets/h_scroll.dart';
 import '../widgets/follows_branch.dart';
 import '../utils/localized_name.dart';
@@ -504,7 +505,7 @@ _buildSummaryPanel(scheme),
                         DataCell(Text('${row['sku'] ?? '—'}')),
                         DataCell(Text('${row['barcode'] ?? ''}')),
                         DataCell(SizedBox(width: 140, child: Text(_displayName(row['category_name']), overflow: TextOverflow.ellipsis))),
-                        DataCell(Tooltip(message: _parseBranchName(row), child: SizedBox(width: 210, child: Text(_parseBranchName(row), overflow: TextOverflow.ellipsis)))),
+                        DataCell(tableText(context, _parseBranchName(row), width: 210, narrow: 110)),
                         DataCell(Text(fmtCount(row['qty_sold']), textAlign: TextAlign.right)),
                         DataCell(Text(_fmtNum(row['unit_price']), textAlign: TextAlign.right)),
                         DataCell(Text(_fmtNum(row['total']),      textAlign: TextAlign.right)),

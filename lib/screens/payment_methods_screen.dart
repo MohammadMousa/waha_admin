@@ -117,21 +117,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header
-                Container(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 16),
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-                  ),
-                  child: adaptiveRow(context,
-                    children: [
-                      PageTitle(context.l.navPaymentMethods),
-                      const Spacer(),
-                      PageRefresh(onPressed: _loading ? null : _load),
-                    ],
-                  ),
-                ),
+                PageTitle(context.l.navPaymentMethods),
+                PageRefresh(onPressed: _loading ? null : _load),
                 // Body
                 Expanded(
                   child: _loading

@@ -249,16 +249,8 @@ class _SystemConfigScreenState extends State<SystemConfigScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
-                  child: adaptiveRow(context,
-                    children: [
-                      PageTitle(context.l.navSystemConfiguration),
-                      const Spacer(),
-                      PageRefresh(onPressed: _load),
-                    ],
-                  ),
-                ),
+                PageTitle(context.l.navSystemConfiguration),
+                PageRefresh(onPressed: _load),
                 Expanded(
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())

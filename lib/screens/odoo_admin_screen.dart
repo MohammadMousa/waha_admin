@@ -394,16 +394,8 @@ class _OdooAdminScreenState extends State<OdooAdminScreen> {
           Expanded(
             child: Column(
               children: [
-                Container(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 12),
-                  child: adaptiveRow(context,
-                    children: [
-                      PageTitle(context.l.navOdoo),
-                      const Spacer(),
-                      PageRefresh(onPressed: _loading ? null : _loadStatus),
-                    ],
-                  ),
-                ),
+                PageTitle(context.l.navOdoo),
+                PageRefresh(onPressed: _loading ? null : _loadStatus),
                 Expanded(
                   child: _loading && !_configured
                       ? const Center(child: CircularProgressIndicator())

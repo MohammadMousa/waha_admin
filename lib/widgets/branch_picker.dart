@@ -31,6 +31,7 @@ class BranchPicker extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final label = choices.firstWhere((c) => c.$1 == branch.storeId, orElse: () => choices.first).$2;
     return PopupMenuButton<int>(
+      style: narrow ? topBarButtonStyle(scheme) : null,
       tooltip: context.l.selectBranch,
       position: PopupMenuPosition.under,
       borderRadius: BorderRadius.circular(10),

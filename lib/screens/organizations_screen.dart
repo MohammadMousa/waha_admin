@@ -34,16 +34,8 @@ class OrganizationsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(pagePad(context), 12, pagePad(context), 8),
-                  child: adaptiveRow(context,
-                    children: [
-                      PageTitle(context.l.navOrganizations),
-                      const Spacer(),
-                      PageRefresh(onPressed: () => context.read<AuthState>().refreshOrganizations()),
-                    ],
-                  ),
-                ),
+                PageTitle(context.l.navOrganizations),
+                PageRefresh(onPressed: () => context.read<AuthState>().refreshOrganizations()),
                 Expanded(
                   child: orgs.isEmpty
                       ? Center(child: Text(context.l.noOrganizations))

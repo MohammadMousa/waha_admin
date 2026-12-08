@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/table_text.dart';
 import '../widgets/h_scroll.dart';
 import '../widgets/follows_branch.dart';
 import '../l10n/l10n_ext.dart';
@@ -484,7 +485,7 @@ _buildFilters(scheme),
                         return DataRow(cells: [
                           DataCell(Text('${row['visit_id'] ?? '—'}')),
                           DataCell(Text(dt)),
-                          DataCell(Tooltip(message: _rowBranchName(row), child: SizedBox(width: 210, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis)))),
+                          DataCell(tableText(context, _rowBranchName(row), width: 210, narrow: 110)),
                           DataCell(SizedBox(width: 160, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
                           DataCell(Center(child: Text(fmtCount(row['quantity'])))),
                           DataCell(Text(_rowEmployeeName(row))),

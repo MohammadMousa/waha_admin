@@ -209,8 +209,11 @@ class _DeviceStatusScreenState extends State<DeviceStatusScreen> {
       ..sort();
     final failed =
         _items.fold<int>(0, (sum, d) => sum + ((d['failedOrders'] as num?)?.toInt() ?? 0));
+    // Two per row on phones: the screen less the margins, padding and gap.
+    final width = MediaQuery.sizeOf(context).width;
+    final tileWidth = width < kNarrowWidth ? (width - 2 * pagePad(context) - 58) / 2 : 170.0;
     Widget tile(String value, String label, [Color? color]) => SizedBox(
-          width: 170,
+          width: tileWidth,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(value,
                 maxLines: 1,

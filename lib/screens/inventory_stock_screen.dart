@@ -5,6 +5,7 @@ import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../widgets/table_text.dart';
 import '../widgets/pill_tabs.dart';
 import '../widgets/h_scroll.dart';
 import '../widgets/follows_branch.dart';
@@ -359,7 +360,9 @@ _buildFilters(scheme),
       // an unbounded width (Container(width: double.infinity), tried
       // earlier) breaks DataTable's intrinsic-width measurement and made the
       // header vanish entirely.
-      columnWidth: center ? const FixedColumnWidth(110) : null,
+      columnWidth: center
+          ? FixedColumnWidth(MediaQuery.sizeOf(context).width < kNarrowWidth ? 90 : 110)
+          : null,
       headingRowAlignment: center ? MainAxisAlignment.end : null,
       numeric: center,
       label: Row(
@@ -425,8 +428,8 @@ _buildFilters(scheme),
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: DataTable(
-                      columnSpacing: 18,
-                      horizontalMargin: 20,
+                      columnSpacing: constraints.maxWidth < 500 ? 8 : 18,
+                      horizontalMargin: constraints.maxWidth < 500 ? 10 : 20,
                       headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
                       dataRowMinHeight: 40,
                       dataRowMaxHeight: 48,
@@ -434,13 +437,13 @@ _buildFilters(scheme),
                       rows: _items.map((row) {
                         if (_scope == 'BRANCHES') {
                           return DataRow(cells: [
-                            DataCell(Tooltip(message: _rowBranchName(row), child: SizedBox(width: 210, child: Text(_rowBranchName(row), overflow: TextOverflow.ellipsis)))),
-                            DataCell(SizedBox(width: 180, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
+                            DataCell(tableText(context, _rowBranchName(row), width: 210, narrow: 100)),
+                            DataCell(tableText(context, _rowProductName(row), width: 180, narrow: 125)),
                             DataCell(_quantity(scheme, row['quantity'])),
                           ]);
                         }
                         return DataRow(cells: [
-                          DataCell(SizedBox(width: 220, child: Text(_rowProductName(row), overflow: TextOverflow.ellipsis))),
+                          DataCell(tableText(context, _rowProductName(row), width: 220, narrow: 220)),
                           DataCell(_quantity(scheme, row['total_quantity'])),
                         ]);
                       }).toList(),

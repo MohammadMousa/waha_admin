@@ -198,6 +198,9 @@ class _DashboardScreenState extends State<DashboardScreen> with FollowsBranch {
                                   orders: _recentOrders.take(5).toList(),
                                 ),
                                 aFlex: 2,
+                                // The orders table is a third of the row and
+                                // needs about 530px for its five columns.
+                                minWidth: 1600,
                               ),
 
                               const SizedBox(height: 40),
@@ -226,12 +229,12 @@ String _periodLabel(AppLocalizations l, String period) => switch (period) {
 /// Charts keep their time axis left to right in Arabic too.
 Widget _ltr(Widget chart) => Directionality(textDirection: TextDirection.ltr, child: chart);
 
-/// Two cards side by side on wide screens; stacked, each at full width, on
-/// phones.
-Widget _pair(bool narrow, Widget a, Widget b, {int aFlex = 1, int bFlex = 1}) {
+/// Two cards side by side when the row is at least [minWidth] wide; otherwise
+/// stacked, each at full width.
+Widget _pair(bool narrow, Widget a, Widget b,
+    {int aFlex = 1, int bFlex = 1, double minWidth = 800}) {
   return LayoutBuilder(builder: (_, box) {
-    // Side by side only when there is room; otherwise each card takes a full row.
-    if (narrow || box.maxWidth < 800) {
+    if (narrow || box.maxWidth < minWidth) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [a, const SizedBox(height: 16), b],
@@ -466,24 +469,34 @@ class _ChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700)),
-                if (unit != null) ...[
-                  const SizedBox(width: 8),
-                  Text(unit!, style: TextStyle(fontSize: 13, color: scheme.outline)),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                      child: Text(title,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                    if (unit != null) ...[
+                      const SizedBox(width: 8),
+                      Text(unit!, style: TextStyle(fontSize: 13, color: scheme.outline)),
+                    ],
+                  ]),
+                  PillTabs<String>(
+                    tabs: [for (final p in periods) (p, _periodLabel(context.l, p))],
+                    selected: selected,
+                    onSelected: onPeriod,
+                  ),
                 ],
-                const Spacer(),
-                PillTabs<String>(
-                  tabs: [for (final p in periods) (p, _periodLabel(context.l, p))],
-                  selected: selected,
-                  onSelected: onPeriod,
-                ),
-              ],
+              ),
             ),
             const SizedBox(height: 16),
             SizedBox(height: 220, child: child),

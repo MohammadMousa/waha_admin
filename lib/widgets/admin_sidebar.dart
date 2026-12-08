@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'preferences_dialog.dart';
+import 'theme_icon.dart';
+import '../state/theme_state.dart';
 import '../state/menu_prefs.dart';
 import '../l10n/l10n_ext.dart';
 import '../router/routes.dart';
@@ -348,6 +350,19 @@ class _AdminSidebarState extends State<AdminSidebar> {
                                 color: AppColors.gold)),
                       ],
                     ),
+                    if (widget.inDrawer) ...[
+                      const Spacer(),
+                      LanguageButton(style: _drawerButton(scheme)),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        style: _drawerButton(scheme),
+                        tooltip: app.brightness == Brightness.dark
+                            ? context.l.lightMode
+                            : context.l.darkMode,
+                        icon: const ThemeIcon(),
+                        onPressed: () => this.context.read<ThemeState>().toggle(app.brightness),
+                      ),
+                    ],
                   ]),
                 ),
                 Padding(
@@ -416,6 +431,15 @@ class _AdminSidebarState extends State<AdminSidebar> {
       ),
     );
   }
+
+  /// Language and light/dark buttons at the top of the phone menu.
+  ButtonStyle _drawerButton(ColorScheme scheme) => IconButton.styleFrom(
+        side: BorderSide(color: scheme.outlineVariant),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        fixedSize: const Size.square(kTopBarControl),
+        minimumSize: const Size.square(kTopBarControl),
+        padding: EdgeInsets.zero,
+      );
 
   /// Signed-in user at the bottom; tapping opens profile, about, refresh and sign out.
   Widget _userMenu(

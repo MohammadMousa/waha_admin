@@ -298,6 +298,7 @@ class _TopBar extends StatelessWidget {
             ),
             if (narrow)
               IconButton(
+                style: outlined,
                 tooltip: context.l.searchPages,
                 icon: const Icon(Icons.search, size: 20),
                 onPressed: () => showCommandPalette(context),
@@ -334,15 +335,18 @@ class _TopBar extends StatelessWidget {
                       ),
                     ),
             ),
-            const SizedBox(width: 8),
-            LanguageButton(style: outlined),
-            const SizedBox(width: 8),
-            IconButton(
-              style: outlined,
-              tooltip: dark ? context.l.lightMode : context.l.darkMode,
-              icon: const ThemeIcon(),
-              onPressed: () => context.read<ThemeState>().toggle(theme.brightness),
-            ),
+            // On phones these two live in the slide-out menu instead.
+            if (!narrow) ...[
+              const SizedBox(width: 8),
+              LanguageButton(style: outlined),
+              const SizedBox(width: 8),
+              IconButton(
+                style: outlined,
+                tooltip: dark ? context.l.lightMode : context.l.darkMode,
+                icon: const ThemeIcon(),
+                onPressed: () => context.read<ThemeState>().toggle(theme.brightness),
+              ),
+            ],
           ]),
         ),
       ),
