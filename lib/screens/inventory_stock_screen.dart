@@ -363,8 +363,6 @@ _buildFilters(scheme),
       columnWidth: center
           ? FixedColumnWidth(MediaQuery.sizeOf(context).width < kNarrowWidth ? 90 : 110)
           : null,
-      headingRowAlignment: center ? MainAxisAlignment.end : null,
-      numeric: center,
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

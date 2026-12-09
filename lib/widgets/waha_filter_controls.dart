@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n_ext.dart';
+import 'waha_search_box.dart';
 
 /// Shared visual constants for toolbar filter controls (dropdowns, search
 /// fields, and similar pickers) so every screen renders them identically.
@@ -171,47 +172,16 @@ class WahaSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // The border is drawn by this Container, not by the TextField's own
-    // InputDecoration — OutlineInputBorder reserves internal gap-padding for
-    // a floating label even with isCollapsed: true, which made this field
-    // render taller than WahaFilterDropdown's plain Container despite
-    // matching height/padding values. InputBorder.none sidesteps that.
-    return Container(
+    return WahaSearchBox(
+      controller: controller,
       width: width,
-      height: kWahaFilterControlHeight,
-      padding: kWahaFilterControlPadding,
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outline),
-        borderRadius: kWahaFilterControlRadius,
-        color: scheme.surface,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: scheme.outline),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-              onChanged: onChanged,
-              textAlignVertical: TextAlignVertical.center,
-              style: TextStyle(
-                  fontSize: kWahaFilterControlFontSize, color: scheme.onSurface),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: hintText ?? context.l.search,
-                hintStyle: TextStyle(
-                    fontSize: kWahaFilterControlFontSize,
-                    color: scheme.onSurfaceVariant),
-              ),
-            ),
-          ),
-          if (onClear != null)
-            ListenableBuilder(
+      icon: icon,
+      hintText: hintText ?? context.l.search,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+      trailing: onClear == null
+          ? null
+          : ListenableBuilder(
               listenable: controller,
               builder: (_, __) => controller.text.isEmpty
                   ? const SizedBox.shrink()
@@ -223,8 +193,6 @@ class WahaSearchField extends StatelessWidget {
                       child: Icon(Icons.close, size: 16, color: scheme.outline),
                     ),
             ),
-        ],
-      ),
     );
   }
 }

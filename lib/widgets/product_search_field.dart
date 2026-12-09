@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'waha_filter_controls.dart';
+import 'waha_search_box.dart';
 import '../l10n/l10n_ext.dart';
 
 /// Type-to-search product picker for filters where a plain dropdown doesn't
@@ -105,50 +105,24 @@ class _ProductSearchFieldState extends State<ProductSearchField> {
                 ),
               ))
           .toList(),
-      child: Container(
+      child: WahaSearchBox(
+        controller: _controller,
+        focusNode: _focusNode,
         width: widget.width,
-        height: kWahaFilterControlHeight,
-        padding: kWahaFilterControlPadding,
-        decoration: BoxDecoration(
-          border: Border.all(color: scheme.outline),
-          borderRadius: kWahaFilterControlRadius,
-          color: scheme.surface,
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.search, size: 18, color: scheme.outline),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                onChanged: _onChanged,
-                onTap: () { if (_results.isNotEmpty) _menuCtrl.open(); },
-                textAlignVertical: TextAlignVertical.center,
-                style: TextStyle(fontSize: kWahaFilterControlFontSize, color: scheme.onSurface),
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  hintText: widget.hintText ?? context.l.searchProduct,
-                  hintStyle: TextStyle(fontSize: kWahaFilterControlFontSize, color: scheme.onSurfaceVariant),
-                ),
-              ),
-            ),
-            if (_loading)
-              const SizedBox(
+        hintText: widget.hintText ?? context.l.searchProduct,
+        onChanged: _onChanged,
+        onTap: () { if (_results.isNotEmpty) _menuCtrl.open(); },
+        trailing: _loading
+            ? const SizedBox(
                 width: 14, height: 14,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            else if (_controller.text.isNotEmpty)
-              GestureDetector(
-                onTap: _clear,
-                child: Icon(Icons.close, size: 16, color: scheme.outline),
-              ),
-          ],
-        ),
+            : _controller.text.isNotEmpty
+                ? GestureDetector(
+                    onTap: _clear,
+                    child: Icon(Icons.close, size: 16, color: scheme.outline),
+                  )
+                : null,
       ),
     );
   }
